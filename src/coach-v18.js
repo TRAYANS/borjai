@@ -5,7 +5,7 @@ function loadMessages(){try{const p=JSON.parse(localStorage.getItem(COACH_MESSAG
 function saveMessages(m){try{localStorage.setItem(COACH_MESSAGES_KEY,JSON.stringify(m.slice(-40)))}catch(_) {}}
 function clearMessages(){try{localStorage.removeItem(COACH_MESSAGES_KEY)}catch(_) {}}
 function cleanAnswer(value){let t=String(value||"");t=t.replace(/<think>[\s\S]*?<\/think>/gi,"").replace(/<analysis>[\s\S]*?<\/analysis>/gi,"").replace(/<reasoning>[\s\S]*?<\/reasoning>/gi,"").replace(/<think>[\s\S]*$/gi,"").replace(/<analysis>[\s\S]*$/gi,"").replace(/<reasoning>[\s\S]*$/gi,"").replace(/^[\s\S]*<\/think>/gi,"").replace(/^[\s\S]*<\/analysis>/gi,"").replace(/^[\s\S]*<\/reasoning>/gi,"");return t.replace(/^\s*```(?:markdown|md|text)?\s*/i,"").replace(/\s*```\s*$/i,"").trim()}
-function formatAnswer(value){const safe=cleanAnswer(value).replace(/[&<>\"']/g,c=>({"&":"&amp;","<":"&lt;"," ">":"&gt;",'"':"&quot;","'":"&#039;"}[c]));return safe.replace(/^###\s+(.+)$/gm,"<strong>$1</strong>").replace(/\*\*(.+?)\*\*/g,"<strong>$1</strong>").replace(/^[-•]\s+/gm,"• ").replace(/\n/g,"<br>")}
+function formatAnswer(value){const safe=cleanAnswer(value).replace(/[&<>\"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[c]));return safe.replace(/^###\s+(.+)$/gm,"<strong>$1</strong>").replace(/\*\*(.+?)\*\*/g,"<strong>$1</strong>").replace(/^[-•]\s+/gm,"• ").replace(/\n/g,"<br>")}
 function contextFromState(state){
   const transactions=Array.isArray(state?.transactions)?state.transactions:[];
   const accounts=Array.isArray(state?.accounts)?state.accounts:[];
