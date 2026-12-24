@@ -79,7 +79,7 @@ const ICONS = {
 let currentView = "inicio";
 let stagedImport = null;
 let chat = [];
-let filter = { search:"", type:"all" };
+let filter = { search:"", type:"all", year:"all" };
 let api = await createFinancialApi({ localKey: KEY, fallbackFactory: seed });
 let state = await load();
 
@@ -303,10 +303,13 @@ function dashboard(){
     '<div class="content-grid"><section class="table-shell"><div class="table-toolbar"><div><h2 class="panel-title">Ultimos movimientos</h2><span class="panel-note">Tu fuente de verdad financiera</span></div><button class="btn btn-small" data-view="movimientos">Ver todos</button></div>'+table(state.transactions.slice().sort(function(a,b){return b.date.localeCompare(a.date);}).slice(0,5),false)+'</section><aside class="side-stack">'+insight(m,h)+'</aside></div></div></section>';
 }
 function movements(){
-  const m=metrics(nowMonth()), list=state.transactions.filter(function(t){return (filter.type==="all"||t.type===filter.type) && (!filter.search||clean(t.merchant+" "+t.description+" "+t.category).includes(clean(filter.search)));}).sort(function(a,b){return b.date.localeCompare(a.date);});
+  const m=metrics(nowMonth()), years=[...new Set(state.transactions.map(function(t){return String(t.date||"").slice(0,4);}).filter(function(y){return /^\\d{4}$/.test(y);} ))].sort().reverse();
+  const list=state.transactions.filter(function(t){const year=String(t.date||"").slice(0,4);return (filter.type==="all"||t.type===filter.type) && (filter.year==="all"||year===filter.year) && (!filter.search||clean(t.merchant+" "+t.description+" "+t.category).includes(clean(filter.search)));}).sort(function(a,b){return b.date.localeCompare(a.date);});
+  const grouped=filter.year==="all"?years.map(function(y){return {year:y,items:list.filter(function(t){return String(t.date||"").slice(0,4)===y;})};}).filter(function(g){return g.items.length;}):[{year:filter.year,items:list}];
+  const groupedTables=grouped.map(function(g){return '<div class="table-toolbar" style="margin-top:18px"><h2 class="panel-title">'+safe(g.year)+'</h2><span class="panel-note">'+g.items.length+' movimientos</span></div>'+table(g.items,true);}).join("");
   return '<section class="view">'+head("Registro financiero","Movimientos","Anade, revisa y clasifica cada entrada. Invertir no se contabiliza como gasto.",'<button class="btn" data-view="importar"><span data-icon="upload"></span>Importar archivo</button><button class="btn btn-primary" data-action="movement"><span data-icon="plus"></span>Nuevo movimiento</button>')+
   '<div class="summary-row"><article class="summary-stat"><span>Ingresos del mes</span><strong>'+money(m.income)+'</strong><small>Dinero que entra</small></article><article class="summary-stat"><span>Gastos del mes</span><strong>'+money(m.expense)+'</strong><small>Consumo y recibos</small></article><article class="summary-stat"><span>Ahorro generado</span><strong>'+money(m.savings)+'</strong><small>'+percent(m.rate)+' de tasa de ahorro</small></article><article class="summary-stat"><span>Aportado a cartera</span><strong>'+money(m.invested)+'</strong><small>Movimiento entre activos</small></article></div>'+
-  '<section class="table-shell" style="margin-top:18px"><div class="table-toolbar"><div class="toolbar-filters"><input class="search-field" id="search" placeholder="Buscar concepto" value="'+safe(filter.search)+'"><select class="filter-select" id="type-filter"><option value="all">Todos los tipos</option><option value="income"'+(filter.type==="income"?" selected":"")+'>Ingresos</option><option value="expense"'+(filter.type==="expense"?" selected":"")+'>Gastos</option><option value="investment_buy"'+(filter.type==="investment_buy"?" selected":"")+'>Inversiones</option><option value="transfer"'+(filter.type==="transfer"?" selected":"")+'>Transferencias</option></select></div><span class="panel-note">'+list.length+' movimientos</span></div>'+table(list,true)+'</section></section>';
+  '<section class="table-shell" style="margin-top:18px"><div class="table-toolbar"><div class="toolbar-filters"><input class="search-field" id="search" placeholder="Buscar concepto" value="'+safe(filter.search)+'"><select class="filter-select" id="type-filter"><option value="all">Todos los tipos</option><option value="income"'+(filter.type==="income"?" selected":"")+'>Ingresos</option><option value="expense"'+(filter.type==="expense"?" selected":"")+'>Gastos</option><option value="investment_buy"'+(filter.type==="investment_buy"?" selected":"")+'>Inversiones</option><option value="transfer"'+(filter.type==="transfer"?" selected":"")+'>Transferencias</option></select><select class="filter-select" id="year-filter"><option value="all"'+(filter.year==="all"?" selected":"")+'>Todos los años</option>'+years.map(function(y){return '<option value="'+y+'"'+(filter.year===y?" selected":"")+'>'+y+'</option>';}).join("")+'</select></div><span class="panel-note">'+list.length+' movimientos</span></div>'+groupedTables+'</section></section>';
 }
 function bars(items){
   if(!items.length) return '<div class="table-empty">Aun no hay gastos este mes.</div>';
@@ -486,6 +489,7 @@ document.addEventListener("click",function(e){
 document.addEventListener("change",function(e){
   if(e.target.id==="file-input"){upload(e.target.files);e.target.value="";}
   if(e.target.id==="type-filter"){filter.type=e.target.value;render();}
+  if(e.target.id==="year-filter"){filter.year=e.target.value;render();}
   if(e.target.dataset.review!==undefined&&stagedImport){const c=stagedImport.candidates[Number(e.target.dataset.review)],field=e.target.dataset.field;c[field]=field==="amount"?parseNumber(e.target.value):e.target.value;}
 });
 document.addEventListener("input",function(e){
