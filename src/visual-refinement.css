@@ -60,3 +60,6 @@
  .expenses-redesign .expense-category-list{width:min(100%,520px);margin:0 auto}
  .view-ingresos .income-overview-body{height:auto}
 }
+
+/* Mobile coach image: fixed-height frame prevents the portrait asset expanding the card. */
+@media(max-width:760px){.view-inicio .coach-strip{height:auto!important;min-height:0!important;grid-template-columns:minmax(0,1fr)!important;overflow:hidden}.view-inicio .coach-strip-copy{grid-column:1!important}.view-inicio .coach-strip .coach-art{grid-column:1!important;width:100%!important;min-width:0!important;height:250px!important;min-height:250px!important;max-height:250px!important;overflow:hidden!important;display:flex!important;align-items:flex-end!important;justify-content:center!important}.view-inicio .coach-strip .borjai-robot{display:block!important;width:min(100%,300px)!important;height:250px!important;min-height:0!important;max-height:250px!important;flex:0 1 300px!important;object-fit:contain!important;object-position:center bottom!important;transform:none!important}}
