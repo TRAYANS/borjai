@@ -10,6 +10,7 @@
     "dev": "python3 -m http.server 4173"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.112.3"
+    "@supabase/supabase-js": "^2.112.3",
+    "pdf-parse": "^1.1.1"
   }
 }
