@@ -202,7 +202,7 @@ export function affordability(data = {}, amount = 0, now = new Date()) {
   const average = historical.hasHistory ? historical.average : monthlyTotals(data.transactions || []).expenses;
   const threshold = Math.max(0, average * 1.5);
   const bufferAfter = after - expectedNext;
-  const hasBaseline = historical.hasHistory || monthlyTotals(data.transactions || []).expenses > 0;
+  const hasBaseline = historical.hasHistory;
   return { gross: balance.liquid, recurringReserve: expectedNext, available, after, bufferAfter, affordable: hasBaseline && after >= threshold && bufferAfter >= 0, caution: after >= 0 && (bufferAfter < 0 || !hasBaseline || after < threshold), hasBaseline };
 }
 
