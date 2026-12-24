@@ -53,9 +53,35 @@ function style(){
  `;document.head.appendChild(s);
 }
 function getYear(){return Number(new Date().getFullYear())}
+function taxScale(base, brackets){
+ let tax=0, previous=0;
+ for(const [limit,rate] of brackets){
+  const taxable=Math.max(0,Math.min(base,limit)-previous);
+  tax+=taxable*rate;
+  previous=limit;
+  if(base<=limit)break;
+ }
+ if(base>previous)tax+=(base-previous)*brackets[brackets.length-1][1];
+ return tax;
+}
+function estimateAndaluciaIRPF(base){
+ const state=[[12450,.095],[20200,.12],[35200,.15],[60000,.185],[300000,.225],[Infinity,.245]];
+ const regional=[[13000,.095],[21100,.12],[35200,.15],[60000,.185],[Infinity,.225]];
+ const personal=5550+5790;
+ return Math.max(0,taxScale(base,state)+taxScale(base,regional)-taxScale(personal,state)-taxScale(personal,regional));
+}
 function totals(){
  const year=getYear(),rows=records.filter(r=>Number(r.tax_year)===year);
- return rows.reduce((a,r)=>{a.gross+=Number(r.gross_amount||0);a.withheld+=Number(r.irpf_withheld||0);a.ss+=Number(r.social_security||0);a.net+=Number(r.net_amount||0);return a},{gross:0,withheld:0,ss:0,net:0});
+ const result=rows.reduce((a,r)=>{a.gross+=Number(r.gross_amount||0);a.withheld+=Number(r.irpf_withheld||0);a.ss+=Number(r.social_security||0);a.net+=Number(r.net_amount||0);return a},{gross:0,withheld:0,ss:0,net:0});
+ result.payers=new Set(rows.map(r=>String(r.payer||"").trim().toLocaleLowerCase("es")).filter(Boolean)).size;
+ // Estimación simplificada: cotizaciones y gasto general del trabajo; no incorpora gastos deducibles de actividad, familia ni deducciones.
+ const employmentGross=rows.filter(r=>r.record_type!=="invoice").reduce((s,r)=>s+Number(r.gross_amount||0),0);
+ const invoiceGross=rows.filter(r=>r.record_type==="invoice").reduce((s,r)=>s+Number(r.gross_amount||0),0);
+ const taxable=Math.max(0,result.gross-result.ss-Math.min(2000,employmentGross));
+ result.estimatedTax=estimateAndaluciaIRPF(taxable);
+ result.difference=result.estimatedTax-result.withheld;
+ result.taxable=taxable;
+ return result;
 }
 function render(){
  const root=document.getElementById("app-view");if(!root)return;
@@ -86,12 +112,14 @@ function render(){
  </form></section>
  <section class="payroll-panel"><h2>Análisis de retenciones · ${year}</h2><p class="payroll-note">Resumen de lo realmente retenido en los documentos guardados. La previsión fiscal requiere conocer todos los pagadores y circunstancias personales.</p>
  <div class="payroll-analysis">
+ <div><small>Pagadores distintos</small><strong>${t.payers}</strong></div>
+ <div><small>Aportación a Seguridad Social</small><strong>${money(t.ss)}</strong></div>
  <div><small>Retención media ponderada</small><strong>${t.gross?((t.withheld/t.gross)*100).toFixed(2).replace(".",",")+"%":"—"}</strong></div>
  <div><small>IRPF retenido acumulado</small><strong>${money(t.withheld)}</strong></div>
- <div><small>Meses restantes del año</small><strong>${monthsLeft}</strong></div>
- <div><small>Documentos registrados</small><strong>${records.filter(r=>Number(r.tax_year)===year).length}</strong></div>
+ <div><small>IRPF anual estimado</small><strong>${money(t.estimatedTax)}</strong></div>
+ <div><small>Resultado provisional</small><strong style="color:${t.difference>0?"#ff8b8b":"#8bd9a7"}">${t.difference>0?"A pagar aprox. ":"A devolver aprox. "}${money(Math.abs(t.difference))}</strong></div>
  </div>
- <div class="payroll-callout"><b>Importante:</b> no voy a inventar una cuota de IRPF. Para calcular cuánto reservar de verdad, Borjai tendrá que estimar la cuota anual conjunta con todos los pagadores, rendimientos, cotizaciones y circunstancias fiscales. Esta primera pantalla consolida las retenciones reales y conserva los justificantes.</div>
+ <div class="payroll-callout"><b>Estimación orientativa, no liquidación:</b> cálculo simplificado para Andalucía con los importes registrados, restando cotizaciones y 2.000 € de gasto general del trabajo. No contempla todavía gastos deducibles de facturas, situación familiar, otras rentas, reducciones ni deducciones. Si faltan nóminas o facturas, la estimación será incompleta. Contrasta el resultado antes de tomar decisiones fiscales.</div>
  <div class="payroll-field" style="margin-top:14px"><label>Documentación fiscal</label><p class="payroll-note">Puedes añadir nóminas y facturas de distintos pagadores; Zimmer se registra como factura con su retención y sin IVA.</p></div>
  </section></div>
  <section class="payroll-panel" style="margin-top:16px"><h2>Historial documental</h2><p class="payroll-note">Tus documentos permanecen privados y separados de los movimientos bancarios y del patrimonio.</p>
