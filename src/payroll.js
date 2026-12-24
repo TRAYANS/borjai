@@ -117,9 +117,9 @@ function render(){
  <div><small>Retención media ponderada</small><strong>${t.gross?((t.withheld/t.gross)*100).toFixed(2).replace(".",",")+"%":"—"}</strong></div>
  <div><small>IRPF retenido acumulado</small><strong>${money(t.withheld)}</strong></div>
  <div><small>IRPF anual estimado</small><strong>${money(t.estimatedTax)}</strong></div>
- <div><small>Resultado provisional</small><strong style="color:${t.difference>0?"#ff8b8b":"#8bd9a7"}">${t.difference>0?"A pagar aprox. ":"A devolver aprox. "}${money(Math.abs(t.difference))}</strong></div>
+ <div><small>Diferencia teórica</small><strong style="color:${t.difference>0?"#ffb36b":"#c4c8d0"}">${money(t.difference)}</strong></div>
  </div>
- <div class="payroll-callout"><b>Estimación orientativa, no liquidación:</b> cálculo simplificado para Andalucía con los importes registrados, restando cotizaciones y 2.000 € de gasto general del trabajo. No contempla todavía gastos deducibles de facturas, situación familiar, otras rentas, reducciones ni deducciones. Si faltan nóminas o facturas, la estimación será incompleta. Contrasta el resultado antes de tomar decisiones fiscales.</div>
+ <div class="payroll-callout"><b>Importante: esto no predice una devolución ni el resultado de la Renta.</b> La cuota estimada se calcula solo con los documentos que has registrado y con una fórmula simplificada. En tu registro de 2026 faltan periodos de nóminas y no constan todos los posibles ingresos, por lo que comparar esa cuota parcial con las retenciones acumuladas puede dar una diferencia engañosa. Las facturas se consideran ingresos íntegros, sin descontar gastos deducibles de la actividad. No se muestran etiquetas de «a devolver» o «a pagar» porque no se puede concluir eso con estos datos. Para afinarlo habrá que completar todos los ingresos y gastos deducibles del ejercicio y tus circunstancias personales.</div>
  <div class="payroll-field" style="margin-top:14px"><label>Documentación fiscal</label><p class="payroll-note">Puedes añadir nóminas y facturas de distintos pagadores; Zimmer se registra como factura con su retención y sin IVA.</p></div>
  </section></div>
  <section class="payroll-panel" style="margin-top:16px"><h2>Historial documental</h2><p class="payroll-note">Tus documentos permanecen privados y separados de los movimientos bancarios y del patrimonio.</p>
