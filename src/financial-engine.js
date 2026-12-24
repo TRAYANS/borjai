@@ -46,9 +46,12 @@ export function balances(data = {}) {
   return { liquid, investedAssets, brokerBalances, registeredAssets, debt, netWorth: liquid + investedAssets - debt };
 }
 
-export function historicalMonthlyExpenses(transactions = [], months = 3) {
+export function historicalMonthlyExpenses(transactions = [], months = 3, referenceMonth = monthKey()) {
   const output = [];
-  const date = new Date();
+  const [referenceYear, referenceMonthNumber] = String(referenceMonth).slice(0, 7).split("-").map(Number);
+  const date = Number.isFinite(referenceYear) && Number.isFinite(referenceMonthNumber) && referenceMonthNumber >= 1 && referenceMonthNumber <= 12
+    ? new Date(Date.UTC(referenceYear, referenceMonthNumber - 1, 1))
+    : new Date();
   date.setDate(1);
   for (let index = 0; index < months; index += 1) {
     const key = monthKey(date);
@@ -58,8 +61,8 @@ export function historicalMonthlyExpenses(transactions = [], months = 3) {
   return output;
 }
 
-export function averageCompletedMonthlyExpenses(transactions = [], months = 3) {
-  const completed = historicalMonthlyExpenses(transactions, months + 1).slice(1);
+export function averageCompletedMonthlyExpenses(transactions = [], months = 3, referenceMonth = monthKey()) {
+  const completed = historicalMonthlyExpenses(transactions, months + 1, referenceMonth).slice(1);
   if (!completed.length) return { average: 0, months: 0, hasHistory: false, values: [] };
   const values = completed.map(item => item.expenses).filter(value => value > 0);
   return { average: values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : 0, months: values.length, hasHistory: values.length > 0, values };
@@ -130,7 +133,7 @@ export function healthScore(data = {}, month = monthKey()) {
   const balance = balances(data);
   const profile = data.profile || {};
   const emergencyMonths = Math.max(1, num(profile.emergency ?? profile.emergency_months ?? 3));
-  const historical = averageCompletedMonthlyExpenses(data.transactions || [], 3);
+  const historical = averageCompletedMonthlyExpenses(data.transactions || [], 3, month);
   const expenseBase = historical.hasHistory ? historical.average : totals.expenses;
   const hasExpenseHistory = historical.hasHistory;
   const reserveTarget = expenseBase > 0 ? expenseBase * emergencyMonths : 0;
@@ -195,7 +198,7 @@ export function affordability(data = {}, amount = 0, now = new Date()) {
   const expectedNext = recurring.filter(item => dateValue(item.next) >= today).reduce((sum, item) => sum + item.amount, 0);
   const available = balance.liquid;
   const after = available - purchase;
-  const historical = averageCompletedMonthlyExpenses(data.transactions || [], 3);
+  const historical = averageCompletedMonthlyExpenses(data.transactions || [], 3, monthKey(now));
   const average = historical.hasHistory ? historical.average : monthlyTotals(data.transactions || []).expenses;
   const threshold = Math.max(0, average * 1.5);
   const bufferAfter = after - expectedNext;
