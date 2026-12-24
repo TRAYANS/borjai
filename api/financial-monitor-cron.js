@@ -36,18 +36,19 @@ function analyze(data, profile = {}) {
   const totals = financialEngine.monthlyTotals(transactions, month());
   const balances = financialEngine.balances(data);
   const health = financialEngine.healthScore(data, month());
-  const history = financialEngine.historicalMonthlyExpenses(transactions, 4).slice(1);
-  const avgExpense = history.length ? history.reduce((s, x) => s + x.expenses, 0) / history.length : totals.expenses;
+  const expenseHistory = financialEngine.averageCompletedMonthlyExpenses(transactions, 3);
+  const avgExpense = expenseHistory.hasHistory ? expenseHistory.average : totals.expenses;
   const recurring = financialEngine.recurringPayments(transactions);
   const anomalies = financialEngine.anomalies(transactions, month());
   const duplicates = financialEngine.duplicates(transactions);
   const findings = [];
   const liquidityTarget = Math.max(cfg.minimumLiquidity, cfg.emergency * avgExpense);
 
+  if (cfg.alerts.lowBalance && !expenseHistory.hasHistory && totals.expenses === 0) findings.push({ level: "info", kind: "expenseBaseline", title: "Falta historial de gastos para estimar tu colchón", text: "Todavía no hay meses cerrados con gastos registrados suficientes para calcular una reserva de emergencia fiable.", action: "Mantendría las decisiones de inversión prudentes hasta completar el historial." });
   if (cfg.alerts.lowBalance && cfg.protectMinimum && cfg.minimumLiquidity > 0 && balances.liquid < cfg.minimumLiquidity) findings.push({ level: "critical", kind: "lowBalance", title: "Liquidez por debajo de tu mínimo", text: `Tienes ${money(balances.liquid)} líquidos y tu mínimo protegido es ${money(cfg.minimumLiquidity)}.`, action: "Priorizaría recuperar liquidez antes de asumir más riesgo." });
   else if (cfg.alerts.lowBalance && liquidityTarget > 0 && balances.liquid < liquidityTarget) findings.push({ level: "warn", kind: "lowBalance", title: "Colchón de seguridad por debajo del objetivo", text: `Tu liquidez es ${money(balances.liquid)} y el colchón objetivo ronda ${money(liquidityTarget)}.`, action: "Priorizaría liquidez antes de aumentar exposición a riesgo." });
 
-  const snapshots = (data.snapshots || []).map(s => ({ date: String(s.date || s.month || "").slice(0, 10), value: Number(s.value ?? s.net_worth ?? 0) })).filter(x => x.date && Number.isFinite(x.value)).sort((a, b) => a.date.localeCompare(b.date));
+  const snapshots = (data.snapshots || []).map(s => ({ date: String(s.date || s.snapshot_date || s.month || "").slice(0, 10), value: Number(s.value ?? s.net_worth ?? 0) })).filter(x => x.date && Number.isFinite(x.value)).sort((a, b) => a.date.localeCompare(b.date));
   if (cfg.alerts.wealthDrop && snapshots.length > 1) {
     const last = snapshots.at(-1), prev = snapshots.at(-2), ratio = Math.abs(prev.value) ? (last.value - prev.value) / Math.abs(prev.value) : 0;
     if (ratio < -0.08) findings.push({ level: "critical", kind: "wealthDrop", title: "Caída relevante del patrimonio", text: `El patrimonio registrado ha caído ${Math.round(Math.abs(ratio) * 100)}% (${money(Math.abs(last.value - prev.value))}) respecto al registro anterior.`, action: "Revisaría primero qué movimiento o inversión explica la caída." });
