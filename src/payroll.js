@@ -40,7 +40,14 @@ function style(){
  .payroll-row-actions{display:flex;gap:8px;align-items:center}.payroll-row button{border:1px solid #343a44;background:#171c23;color:#dfe3e9;border-radius:8px;padding:7px 9px;cursor:pointer}
  .payroll-empty{padding:22px;text-align:center;border:1px dashed #343a44;border-radius:12px;color:#9299a5;font-size:13px}
  .payroll-callout{padding:12px 14px;border:1px solid #34313a;background:#17151a;border-radius:11px;color:#c4c8d0;font-size:12px;line-height:1.5;margin-top:12px}
- .payroll-analysis{display:grid;grid-template-columns:1fr 1fr;gap:10px}.payroll-analysis div{padding:12px;background:#0c1015;border-radius:10px}.payroll-analysis small{display:block;color:#9299a5}.payroll-analysis strong{display:block;margin-top:5px;font-size:17px}
+ .payroll-doc-modal{position:fixed;inset:0;z-index:10050;background:rgba(0,0,0,.82);display:flex;align-items:center;justify-content:center;padding:22px}
+ .payroll-doc-dialog{width:min(1100px,100%);height:min(92vh,900px);background:#111419;border:1px solid #343a44;border-radius:16px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 24px 80px #0009}
+ .payroll-doc-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border-bottom:1px solid #292f38}
+ .payroll-doc-toolbar strong{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .payroll-doc-close{border:1px solid #424955;background:#222831;color:#fff;border-radius:8px;padding:8px 12px;cursor:pointer}
+ .payroll-doc-frame{width:100%;height:100%;flex:1;border:0;background:#252a33}
+ .payroll-doc-image{display:block;max-width:100%;max-height:100%;object-fit:contain;margin:auto}
+ @media(max-width:600px){.payroll-doc-modal{padding:0}.payroll-doc-dialog{height:100dvh;border-radius:0}.payroll-doc-toolbar{padding:10px 12px}}\n .payroll-analysis{display:grid;grid-template-columns:1fr 1fr;gap:10px}.payroll-analysis div{padding:12px;background:#0c1015;border-radius:10px}.payroll-analysis small{display:block;color:#9299a5}.payroll-analysis strong{display:block;margin-top:5px;font-size:17px}
  @media(max-width:850px){.payroll-grid{grid-template-columns:repeat(2,1fr)}.payroll-layout{grid-template-columns:1fr}}
  @media(max-width:560px){.payroll-view{padding:20px 14px 50px}.payroll-grid{grid-template-columns:1fr 1fr}.payroll-form{grid-template-columns:1fr}.payroll-field.full{grid-column:auto}.payroll-head h1{font-size:25px}}
  `;document.head.appendChild(s);
@@ -145,9 +152,26 @@ async function saveRecord(form){
 }
 async function openDocument(id){
  const r=records.find(x=>x.id===id);if(!r?.document_path)return;
- const response=await fetch(runtimeConfig.supabaseUrl+"/storage/v1/object/sign/"+BUCKET+"/"+r.document_path,{method:"POST",headers:apiHeaders({"Content-Type":"application/json"}),body:JSON.stringify({expiresIn:60})});
- const data=await response.json();if(!response.ok){toast(data.message||"No se pudo abrir el documento.",true);return;}
- window.open(runtimeConfig.supabaseUrl+"/storage/v1"+data.signedURL,"_blank","noopener");
+ try{
+  const response=await fetch(runtimeConfig.supabaseUrl+"/storage/v1/object/sign/"+BUCKET+"/"+r.document_path,{method:"POST",headers:apiHeaders({"Content-Type":"application/json"}),body:JSON.stringify({expiresIn:300})});
+  const data=await response.json();if(!response.ok)throw new Error(data.message||"No se pudo abrir el documento.");
+  const url=runtimeConfig.supabaseUrl+"/storage/v1"+data.signedURL;
+  document.getElementById("payroll-doc-modal")?.remove();
+  const modal=document.createElement("div");modal.id="payroll-doc-modal";modal.className="payroll-doc-modal";
+  const dialog=document.createElement("section");dialog.className="payroll-doc-dialog";dialog.setAttribute("role","dialog");dialog.setAttribute("aria-modal","true");dialog.setAttribute("aria-label","Visor de documento");
+  const toolbar=document.createElement("header");toolbar.className="payroll-doc-toolbar";
+  const title=document.createElement("strong");title.textContent=r.document_name||"Documento";
+  const close=document.createElement("button");close.type="button";close.className="payroll-doc-close";close.textContent="Cerrar";
+  toolbar.append(title,close);
+  const isImage=/^image\\//i.test(r.document_type||"")||/\\.(jpe?g|png|webp)$/i.test(r.document_name||"");
+  let viewer;
+  if(isImage){viewer=document.createElement("img");viewer.className="payroll-doc-frame payroll-doc-image";viewer.alt=r.document_name||"Documento";viewer.src=url;}
+  else{viewer=document.createElement("iframe");viewer.className="payroll-doc-frame";viewer.title=r.document_name||"Visor PDF";viewer.src=url;viewer.setAttribute("allow","fullscreen");}
+  const dismiss=()=>{modal.remove();document.removeEventListener("keydown",onKey);};
+  const onKey=e=>{if(e.key==="Escape")dismiss();};
+  close.addEventListener("click",dismiss);modal.addEventListener("click",e=>{if(e.target===modal)dismiss();});
+  document.addEventListener("keydown",onKey);dialog.append(toolbar,viewer);modal.append(dialog);document.body.append(modal);close.focus();
+ }catch(e){toast(e.message||"No se pudo abrir el documento.",true);}
 }
 async function deleteRecord(id){
  const r=records.find(x=>x.id===id);if(!r||!confirm("¿Eliminar este documento y sus datos fiscales?"))return;
