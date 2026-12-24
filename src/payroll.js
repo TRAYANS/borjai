@@ -84,6 +84,8 @@ function totals(){
  result.taxable=taxable;
  result.employmentGross=employmentGross;
  result.additionalReserve=Math.max(0,result.difference);
+ result.monthsWithRecords=new Set(rows.map(r=>String(r.period_month||"").slice(0,7))).size;
+ result.completeYearCoverage=result.monthsWithRecords===12;
  return result;
 }
 function render(){
@@ -122,11 +124,11 @@ function render(){
  <div><small>IRPF anual estimado</small><strong>${money(t.estimatedTax)}</strong></div>
  <div><small>Diferencia teórica</small><strong style="color:${t.difference>0?"#ffb36b":"#c4c8d0"}">${money(t.difference)}</strong></div>
  </div>
- <div class="payroll-callout"><b>Reserva adicional por nómina: cálculo provisional, no definitivo.</b> La cantidad mostrada en cada nómina reparte proporcionalmente la diferencia positiva estimada entre las nóminas registradas. Solo sirve como señal preventiva con los documentos actuales: faltan periodos, pueden existir otros ingresos y todavía no se han validado gastos de actividad, obligaciones censales, IVA, reducciones ni circunstancias personales. No la interpretes como cuota exacta ni como liquidación de Hacienda. Las facturas Zimmer/Vortrom se agrupan como un único pagador para el recuento, sin borrar el nombre original del documento.</div>
+ <div class="payroll-callout"><b>Reserva adicional por nómina: solo se cuantifica cuando hay registros de los 12 meses.</b> Ahora mismo hay periodos del ejercicio sin documentación, así que Borjai muestra «Pendiente: faltan periodos» en lugar de inventar una cantidad o recomendar guardar 0 €. Cuando estén cargados o confirmados todos los meses, repartirá proporcionalmente cualquier diferencia positiva estimada entre las nóminas. Incluso entonces será una previsión sujeta a validar otros ingresos, gastos de actividad, obligaciones censales, IVA, reducciones y circunstancias personales. No la interpretes como cuota exacta ni como liquidación de Hacienda. Las facturas Zimmer/Vortrom se agrupan como un único pagador para el recuento, sin borrar el nombre original del documento.</div>
  <div class="payroll-field" style="margin-top:14px"><label>Documentación fiscal</label><p class="payroll-note">Puedes añadir nóminas y facturas de distintos pagadores; Zimmer se registra como factura con su retención y sin IVA.</p></div>
  </section></div>
  <section class="payroll-panel" style="margin-top:16px"><h2>Historial documental</h2><p class="payroll-note">Tus documentos permanecen privados y separados de los movimientos bancarios y del patrimonio.</p>
- <div class="payroll-list">${records.length?records.slice().sort((a,b)=>String(b.payment_date).localeCompare(String(a.payment_date))).map(r=>{const extra=r.record_type==="invoice"?null:(t.employmentGross>0?t.additionalReserve*Number(r.gross_amount||0)/t.employmentGross:null);return `<article class="payroll-row"><div><strong>${esc(r.payer)} · ${r.record_type==="invoice"?"Factura":"Nómina"}</strong><small>${esc(String(r.period_month).slice(0,7))} · Bruto ${money(r.gross_amount)} · IRPF ${money(r.irpf_withheld)} · ${esc(r.document_name||"Sin archivo")}</small><small style="color:#ffbd75">Reserva adicional orientativa: ${extra===null?"No aplica":money(extra)}</small></div><div class="payroll-row-actions"><button data-payroll-open="${r.id}">Ver documento</button><button data-payroll-delete="${r.id}">Eliminar</button></div></article>`;}).join(""):'<div class="payroll-empty">Todavía no hay nóminas ni facturas guardadas.</div>'}</div>
+ <div class="payroll-list">${records.length?records.slice().sort((a,b)=>String(b.payment_date).localeCompare(String(a.payment_date))).map(r=>{const extra=r.record_type==="invoice"?null:(t.completeYearCoverage&&t.employmentGross>0?t.additionalReserve*Number(r.gross_amount||0)/t.employmentGross:null);return `<article class="payroll-row"><div><strong>${esc(r.payer)} · ${r.record_type==="invoice"?"Factura":"Nómina"}</strong><small>${esc(String(r.period_month).slice(0,7))} · Bruto ${money(r.gross_amount)} · IRPF ${money(r.irpf_withheld)} · ${esc(r.document_name||"Sin archivo")}</small><small style="color:#ffbd75">Reserva adicional orientativa: ${r.record_type==="invoice"?"No aplica":(extra===null?"Pendiente: faltan periodos":money(extra))}</small></div><div class="payroll-row-actions"><button data-payroll-open="${r.id}">Ver documento</button><button data-payroll-delete="${r.id}">Eliminar</button></div></article>`;}).join(""):'<div class="payroll-empty">Todavía no hay nóminas ni facturas guardadas.</div>'}</div>
  </section></section>`;
 }
 async function loadRecords(){
