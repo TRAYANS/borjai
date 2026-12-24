@@ -53,6 +53,7 @@ function style(){
  `;document.head.appendChild(s);
 }
 function getYear(){return Number(new Date().getFullYear())}
+function normalizePayer(value){const p=String(value||"").trim().toLocaleLowerCase("es");return /zimmer|vortrom/.test(p)?"zimmer-vortrom":p;}
 function taxScale(base, brackets){
  let tax=0, previous=0;
  for(const [limit,rate] of brackets){
@@ -73,7 +74,7 @@ function estimateAndaluciaIRPF(base){
 function totals(){
  const year=getYear(),rows=records.filter(r=>Number(r.tax_year)===year);
  const result=rows.reduce((a,r)=>{a.gross+=Number(r.gross_amount||0);a.withheld+=Number(r.irpf_withheld||0);a.ss+=Number(r.social_security||0);a.net+=Number(r.net_amount||0);return a},{gross:0,withheld:0,ss:0,net:0});
- result.payers=new Set(rows.map(r=>String(r.payer||"").trim().toLocaleLowerCase("es")).filter(Boolean)).size;
+ result.payers=new Set(rows.map(r=>normalizePayer(r.payer)).filter(Boolean)).size;
  // Estimación simplificada: cotizaciones y gasto general del trabajo; no incorpora gastos deducibles de actividad, familia ni deducciones.
  const employmentGross=rows.filter(r=>r.record_type!=="invoice").reduce((s,r)=>s+Number(r.gross_amount||0),0);
  const invoiceGross=rows.filter(r=>r.record_type==="invoice").reduce((s,r)=>s+Number(r.gross_amount||0),0);
@@ -81,6 +82,8 @@ function totals(){
  result.estimatedTax=estimateAndaluciaIRPF(taxable);
  result.difference=result.estimatedTax-result.withheld;
  result.taxable=taxable;
+ result.employmentGross=employmentGross;
+ result.additionalReserve=Math.max(0,result.difference);
  return result;
 }
 function render(){
@@ -119,11 +122,11 @@ function render(){
  <div><small>IRPF anual estimado</small><strong>${money(t.estimatedTax)}</strong></div>
  <div><small>Diferencia teórica</small><strong style="color:${t.difference>0?"#ffb36b":"#c4c8d0"}">${money(t.difference)}</strong></div>
  </div>
- <div class="payroll-callout"><b>Importante: esto no predice una devolución ni el resultado de la Renta.</b> La cuota estimada se calcula solo con los documentos que has registrado y con una fórmula simplificada. En tu registro de 2026 faltan periodos de nóminas y no constan todos los posibles ingresos, por lo que comparar esa cuota parcial con las retenciones acumuladas puede dar una diferencia engañosa. Las facturas se consideran ingresos íntegros, sin descontar gastos deducibles de la actividad. No se muestran etiquetas de «a devolver» o «a pagar» porque no se puede concluir eso con estos datos. Para afinarlo habrá que completar todos los ingresos y gastos deducibles del ejercicio y tus circunstancias personales.</div>
+ <div class="payroll-callout"><b>Reserva adicional por nómina: cálculo provisional, no definitivo.</b> La cantidad mostrada en cada nómina reparte proporcionalmente la diferencia positiva estimada entre las nóminas registradas. Solo sirve como señal preventiva con los documentos actuales: faltan periodos, pueden existir otros ingresos y todavía no se han validado gastos de actividad, obligaciones censales, IVA, reducciones ni circunstancias personales. No la interpretes como cuota exacta ni como liquidación de Hacienda. Las facturas Zimmer/Vortrom se agrupan como un único pagador para el recuento, sin borrar el nombre original del documento.</div>
  <div class="payroll-field" style="margin-top:14px"><label>Documentación fiscal</label><p class="payroll-note">Puedes añadir nóminas y facturas de distintos pagadores; Zimmer se registra como factura con su retención y sin IVA.</p></div>
  </section></div>
  <section class="payroll-panel" style="margin-top:16px"><h2>Historial documental</h2><p class="payroll-note">Tus documentos permanecen privados y separados de los movimientos bancarios y del patrimonio.</p>
- <div class="payroll-list">${records.length?records.slice().sort((a,b)=>String(b.payment_date).localeCompare(String(a.payment_date))).map(r=>`<article class="payroll-row"><div><strong>${esc(r.payer)} · ${r.record_type==="invoice"?"Factura":"Nómina"}</strong><small>${esc(String(r.period_month).slice(0,7))} · Bruto ${money(r.gross_amount)} · IRPF ${money(r.irpf_withheld)} · ${esc(r.document_name||"Sin archivo")}</small></div><div class="payroll-row-actions"><button data-payroll-open="${r.id}">Ver documento</button><button data-payroll-delete="${r.id}">Eliminar</button></div></article>`).join(""):'<div class="payroll-empty">Todavía no hay nóminas ni facturas guardadas.</div>'}</div>
+ <div class="payroll-list">${records.length?records.slice().sort((a,b)=>String(b.payment_date).localeCompare(String(a.payment_date))).map(r=>{const extra=r.record_type==="invoice"?null:(t.employmentGross>0?t.additionalReserve*Number(r.gross_amount||0)/t.employmentGross:null);return `<article class="payroll-row"><div><strong>${esc(r.payer)} · ${r.record_type==="invoice"?"Factura":"Nómina"}</strong><small>${esc(String(r.period_month).slice(0,7))} · Bruto ${money(r.gross_amount)} · IRPF ${money(r.irpf_withheld)} · ${esc(r.document_name||"Sin archivo")}</small><small style="color:#ffbd75">Reserva adicional orientativa: ${extra===null?"No aplica":money(extra)}</small></div><div class="payroll-row-actions"><button data-payroll-open="${r.id}">Ver documento</button><button data-payroll-delete="${r.id}">Eliminar</button></div></article>`;}).join(""):'<div class="payroll-empty">Todavía no hay nóminas ni facturas guardadas.</div>'}</div>
  </section></section>`;
 }
 async function loadRecords(){
