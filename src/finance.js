@@ -11,9 +11,7 @@ export function group(state, name) {
 }
 
 export function liquid(state) {
-  return (state.accounts || []).reduce(function(sum, a) {
-    return sum + Number(a.current_balance ?? a.balance ?? 0);
-  }, 0);
+  return financialEngine.balances(state).liquid;
 }
 
 export function debt(state) {
