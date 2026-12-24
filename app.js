@@ -171,7 +171,7 @@ function badge(t){const cls=t==="income"||t==="dividend"?"badge-income":t==="exp
 function head(kicker,title,copy,actions){return '<header class="view-head"><div><div class="section-kicker">'+kicker+'</div><h1>'+title+'</h1>'+(copy?'<p>'+copy+'</p>':"")+'</div>'+(actions?'<div class="view-head-actions">'+actions+'</div>':"")+'</header>';}
 function ring(score){return '<div class="health-ring" style="--score:'+score+'"><div class="health-ring-content"><small>Salud<br>financiera</small><strong>'+score+'</strong><span>/100</span></div></div>';}
 function metric(label,value,note,ico,tone){return '<article class="metric-panel"><div class="metric-panel-top"><span class="metric-label">'+label+'</span><span data-icon="'+ico+'"></span></div><strong class="metric-panel-value">'+value+'</strong><div class="metric-panel-note '+(tone||"")+'">'+note+'</div></article>';}
-function coachVisual(className){return '<img class="'+className+'" src="/borjai-coach.webp" alt="" aria-hidden="true" loading="eager">';}
+function coachVisual(className){return '<div class="'+className+'" aria-hidden="true"><img class="borjai-robot" src="/borjai-coach.webp" alt="" loading="eager"></div>';}
 function backendNotice(){
   const status=api.backendStatus();
   if(status.connected) return '<div class="backend-status backend-online"><span data-icon="check"></span><span>Backend conectado · Supabase</span></div>';
