@@ -33,7 +33,7 @@ export function toDatabaseRows(state,userId){
   const categories=new Map();
   (state.transactions||[]).forEach(function(t){if(t.category)categories.set(t.category,{name:t.category,type:t.type==="income"?"income":t.type==="transfer"?"transfer":t.type&&t.type.startsWith("investment")?"investment":"expense"});});
   const transactions=dedupeTransactions(state.transactions),transactionTotals=new Map(),occurrenceByFingerprint=new Map();
-  transactions.forEach(function(t){if(!t.accountId)return;transactionTotals.set(t.accountId,(transactionTotals.get(t.accountId)||0)+asNumber(t.amount));});
+  transactions.forEach(function(t){const amount=asNumber(t.amount);if(t.type==="transfer"||t.type==="internal_transfer"){if(t.accountId)transactionTotals.set(t.accountId,(transactionTotals.get(t.accountId)||0)-Math.abs(amount));if(t.destinationAccountId)transactionTotals.set(t.destinationAccountId,(transactionTotals.get(t.destinationAccountId)||0)+Math.abs(amount));return;}if(t.accountId)transactionTotals.set(t.accountId,(transactionTotals.get(t.accountId)||0)+amount);});
   return {
     accounts:(state.accounts||[]).map(function(a){const initial=asNumber(a.initialBalance);const total=transactionTotals.get(a.id);const current=total==null?asNumber(a.balance):initial+total;return{user_id:userId,legacy_id:legacyId("account",a.id),name:a.name||"Cuenta",type:a.kind||"checking",currency:a.currency||"EUR",initial_balance:initial,current_balance:current,is_active:a.isActive!==false};}),
     categories:Array.from(categories.values()).map(function(c){return{user_id:userId,name:c.name,type:c.type,is_system:false};}),
