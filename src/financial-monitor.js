@@ -101,7 +101,7 @@ export function analyzeFinancialRisk(data, profile = {}) {
   const avgExpense = expenseHistory.hasHistory ? expenseHistory.average : total.expenses;
   const liquidityTarget = Math.max(cfg.minimumLiquidity, cfg.emergency * avgExpense);
 
-  if (cfg.alerts.lowBalance && !expenseHistory.hasHistory && total.expenses === 0) findings.push({ level: "info", kind: "expenseBaseline", title: "Falta historial de gastos para estimar tu colchón", text: "Todavía no hay meses cerrados con gastos registrados suficientes para calcular una reserva de emergencia fiable.", action: "Mantendría las decisiones de inversión prudentes hasta completar el historial." });
+  if (cfg.alerts.lowBalance && !expenseHistory.hasHistory) findings.push({ level: "info", kind: "expenseBaseline", title: "Falta historial de gastos para estimar tu colchón", text: "Todavía no hay meses cerrados con gastos registrados suficientes para calcular una reserva de emergencia fiable.", action: "Mantendría las decisiones de inversión prudentes hasta completar el historial." });
   if (cfg.alerts.lowBalance && cfg.protectMinimum && cfg.minimumLiquidity > 0 && balance.liquid < cfg.minimumLiquidity) {
     findings.push({ level: "critical", kind: "lowBalance", title: "Liquidez por debajo de tu mínimo", text: `Tienes ${money(balance.liquid)} líquidos y has marcado ${money(cfg.minimumLiquidity)} como intocables.`, action: "No aumentaría el riesgo ni haría nuevas aportaciones hasta recuperar el colchón." });
   } else if (cfg.alerts.lowBalance && liquidityTarget > 0 && balance.liquid < liquidityTarget) {
