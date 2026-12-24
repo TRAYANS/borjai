@@ -79,8 +79,26 @@ function totals(){
  const employmentGross=rows.filter(r=>r.record_type!=="invoice").reduce((s,r)=>s+Number(r.gross_amount||0),0);
  const invoiceGross=rows.filter(r=>r.record_type==="invoice").reduce((s,r)=>s+Number(r.gross_amount||0),0);
  const taxable=Math.max(0,result.gross-result.ss-Math.min(2000,employmentGross));
- result.estimatedTax=estimateAndaluciaIRPF(taxable);
+ const state=[[12450,.095],[20200,.12],[35200,.15],[60000,.185],[300000,.225],[Infinity,.245]];
+ const regional=[[13000,.095],[21100,.12],[35200,.15],[60000,.185],[Infinity,.225]];
+ const personal=5550+5790;
+ result.stateTax=Math.max(0,taxScale(taxable,state)-taxScale(personal,state));
+ result.regionalTax=Math.max(0,taxScale(taxable,regional)-taxScale(personal,regional));
+ result.estimatedTax=result.stateTax+result.regionalTax;
  result.difference=result.estimatedTax-result.withheld;
+ result.taxBreakdown=[
+  "Cálculo orientativo actual de Borjai:",
+  "Bruto total registrado: "+money(result.gross),
+  "− Seguridad Social registrada: "+money(result.ss),
+  "− gasto general aplicado al trabajo: "+money(Math.min(2000,employmentGross)),
+  "= base estimada: "+money(taxable),
+  "Cuota estatal estimada tras mínimo personal: "+money(result.stateTax),
+  "+ cuota autonómica andaluza estimada tras mínimo personal: "+money(result.regionalTax),
+  "= IRPF anual estimado: "+money(result.estimatedTax),
+  "− IRPF retenido registrado: "+money(result.withheld),
+  "= diferencia teórica: "+money(result.difference),
+  "No es una liquidación fiscal; faltan datos y el cálculo es simplificado."
+ ].join("\\n");
  result.taxable=taxable;
  result.employmentGross=employmentGross;
  result.additionalReserve=Math.max(0,result.difference);
@@ -122,7 +140,7 @@ function render(){
  <div><small>Retención media ponderada</small><strong>${t.gross?((t.withheld/t.gross)*100).toFixed(2).replace(".",",")+"%":"—"}</strong></div>
  <div><small>IRPF retenido acumulado</small><strong>${money(t.withheld)}</strong></div>
  <div><small>IRPF anual estimado</small><strong>${money(t.estimatedTax)}</strong></div>
- <div><small>Diferencia teórica</small><strong style="color:${t.difference>0?"#ffb36b":"#c4c8d0"}">${money(t.difference)}</strong></div>
+ <div><small><span class="payroll-tip" tabindex="0" title="${esc(t.taxBreakdown)}" aria-label="Ver desglose del cálculo de la diferencia teórica">Diferencia teórica</span></small><strong style="color:${t.difference>0?"#ffb36b":"#c4c8d0"}">${money(t.difference)}</strong></div>
  </div>
  <div class="payroll-callout"><b>Reserva adicional por nómina: solo se cuantifica cuando hay registros de los 12 meses.</b> Ahora mismo hay periodos del ejercicio sin documentación, así que Borjai muestra «Pendiente: faltan periodos» en lugar de inventar una cantidad o recomendar guardar 0 €. Cuando estén cargados o confirmados todos los meses, repartirá proporcionalmente cualquier diferencia positiva estimada entre las nóminas. Incluso entonces será una previsión sujeta a validar otros ingresos, gastos de actividad, obligaciones censales, IVA, reducciones y circunstancias personales. No la interpretes como cuota exacta ni como liquidación de Hacienda. Las facturas Zimmer/Vortrom se agrupan como un único pagador para el recuento, sin borrar el nombre original del documento.</div>
  <div class="payroll-field" style="margin-top:14px"><label>Documentación fiscal</label><p class="payroll-note">Puedes añadir nóminas y facturas de distintos pagadores; Zimmer se registra como factura con su retención y sin IVA.</p></div>
