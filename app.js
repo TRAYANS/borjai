@@ -520,6 +520,13 @@ document.addEventListener("input",function(e){
 });
 document.addEventListener("submit",function(e){
   e.preventDefault();
+  if(e.target.id==="loan-payment-form"){
+    const d=new FormData(e.target),amount=Number(d.get("amount")),loan=state.assets.find(a=>a.id==="autocredito-iphone18");
+    if(!loan||!Number.isFinite(amount)||amount<=0||amount>Number(loan.value)+0.001){toast("Comprueba el importe de la devolución.",true);return;}
+    const acc=account(d.get("accountId"));if(!acc){toast("Selecciona una cuenta válida.",true);return;}
+    const t={id:uid("loan-payment"),date:d.get("date"),merchant:"Devolución autopréstamo iPhone 18 Pro Max",description:"Devolución de capital",amount:amount,type:"loan_repayment",category:"Autocrédito",accountId:acc.id,loanId:loan.id};
+    state.transactions.push(t);loan.value=Math.max(0,Number(loan.value)-amount);effect(t,1);snapshot();save();render();toast("Devolución registrada. Capital pendiente actualizado.");return;
+  }
   if(e.target.id==="movement-form")storeMovement(e.target);
   else if(e.target.id==="goal-form"){const d=new FormData(e.target),old=state.goals.find(function(g){return g.id===e.target.dataset.id;}),g={id:old?old.id:uid("goal"),name:d.get("name").trim(),target:Number(d.get("target")),current:Number(d.get("current")),date:d.get("date"),priority:d.get("priority")};if(old)Object.assign(old,g);else state.goals.push(g);save();close();render();toast("Objetivo guardado.");}
   else if(e.target.id==="account-form"){const d=new FormData(e.target);state.accounts.push({id:uid("account"),name:d.get("name").trim(),kind:d.get("kind"),balance:Number(d.get("balance"))});snapshot();save();close();render();toast("Cuenta anadida al patrimonio.");}
