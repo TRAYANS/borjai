@@ -48,6 +48,10 @@ function style(){
  .payroll-doc-frame{width:100%;height:100%;flex:1;border:0;background:#252a33}
  .payroll-doc-image{display:block;max-width:100%;max-height:100%;object-fit:contain;margin:auto}
  @media(max-width:600px){.payroll-doc-modal{padding:0}.payroll-doc-dialog{height:100dvh;border-radius:0}.payroll-doc-toolbar{padding:10px 12px}}\n .payroll-analysis{display:grid;grid-template-columns:1fr 1fr;gap:10px}.payroll-analysis div{padding:12px;background:#0c1015;border-radius:10px}.payroll-analysis small{display:block;color:#9299a5}.payroll-analysis strong{display:block;margin-top:5px;font-size:17px}
+ .payroll-tip{display:inline-flex;align-items:center;gap:6px;position:relative;cursor:help;text-decoration:underline dotted;text-underline-offset:3px}
+ .payroll-tip::before{content:"ⓘ";font-size:12px;color:#ff8790}
+ .payroll-tip::after{content:attr(data-tooltip);display:none;position:absolute;z-index:9999;left:0;top:calc(100% + 9px);width:min(360px,75vw);padding:14px 16px;border:1px solid #555e6b;border-radius:10px;background:#171c23;color:#f5f6f7;box-shadow:0 12px 35px #000b;font-size:12px;font-weight:400;line-height:1.6;white-space:pre-line;text-decoration:none}
+ .payroll-tip:hover::after,.payroll-tip:focus::after{display:block}
  @media(max-width:850px){.payroll-grid{grid-template-columns:repeat(2,1fr)}.payroll-layout{grid-template-columns:1fr}}
  @media(max-width:560px){.payroll-view{padding:20px 14px 50px}.payroll-grid{grid-template-columns:1fr 1fr}.payroll-form{grid-template-columns:1fr}.payroll-field.full{grid-column:auto}.payroll-head h1{font-size:25px}}
  `;document.head.appendChild(s);
