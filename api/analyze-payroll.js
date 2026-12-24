@@ -21,49 +21,45 @@ const schema = {
   additionalProperties: false
 };
 
-async function extractWithOpenAI(key, mime, bytes, fileName) {
-  const b64 = Buffer.from(bytes).toString("base64");
-  const fileInput = mime === "application/pdf"
-    ? { type: "input_file", filename: fileName || "nomina.pdf", file_data: `data:application/pdf;base64,${b64}` }
-    : { type: "input_image", image_url: `data:${mime};base64,${b64}` };
-  const response = await fetch("https://api.openai.com/v1/responses", {
+async function extractWithGroq(key, mime, bytes, fileName) {
+  let content;
+  const instruction = "Lee esta nómina o factura española y extrae exclusivamente JSON con campos payer, record_type (payroll o invoice), period_month (YYYY-MM), payment_date (YYYY-MM-DD), gross_amount, irpf_withheld, social_security, net_amount, withholding_rate, notes, confidence (0..1), warnings (array). Importes en euros positivos. gross_amount = total devengado/base de factura antes de deducciones; irpf_withheld = retención IRPF; social_security = deducciones del trabajador por Seguridad Social (0 en facturas); net_amount = líquido a percibir/cobrar. No confundas bases de cotización con bruto. Para facturas, identifica pagador/cliente o emisor según contexto. Si falta un dato usa 0 o cadena vacía y explica en warnings. Periodo YYYY-MM. No inventes importes ni fechas.";
+  if (mime === "application/pdf") {
+    const pdf = await import("pdf-parse");
+    const parser = pdf.default || pdf;
+    const parsed = await parser(Buffer.from(bytes));
+    const text = String(parsed.text || "").trim();
+    if (text.length < 30) throw new Error("No he podido extraer texto del PDF. Prueba a subirlo como imagen nítida o un PDF con texto seleccionable.");
+    content = instruction + "\\n\\nDOCUMENTO PDF (" + (fileName || "archivo") + "):\\n" + text.slice(0, 45000);
+  } else {
+    const b64 = Buffer.from(bytes).toString("base64");
+    content = [
+      { type: "text", text: instruction },
+      { type: "image_url", image_url: { url: `data:${mime};base64,${b64}` } }
+    ];
+  }
+  const response = await fetch("https://api.groq.com/openai/v1/chat/completions", {
     method: "POST",
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
     body: JSON.stringify({
-      model: "gpt-4.1-mini",
-      input: [{ role: "user", content: [
-        { type: "input_text", text: "Eres un extractor documental de nóminas y facturas españolas. Lee el documento y devuelve exclusivamente los campos del esquema. Importes en euros como números positivos. gross_amount debe ser el total devengado/base de factura antes de deducciones; irpf_withheld es la retención de IRPF; social_security es la suma de deducciones del trabajador por Seguridad Social (en facturas, 0); net_amount es líquido a percibir/cobrar. No confundas bases de cotización con bruto. Para factura profesional identifica el pagador/cliente o emisor según el contexto, y la retención IRPF. Si no consta fecha de cobro usa fecha de emisión y añade advertencia. Si un dato no aparece, usa 0 o cadena vacía y explica en warnings. Periodo YYYY-MM. No inventes importes. Confianza entre 0 y 1." },
-        fileInput
-      ] }],
-      text: { format: { type: "json_schema", name: "payroll_extraction", strict: true, schema } },
-      max_output_tokens: 1200
+      model: mime === "application/pdf" ? "openai/gpt-oss-20b" : "qwen/qwen3.8-27b",
+      messages: [
+        { role: "system", content: "Eres un extractor documental contable extremadamente preciso. Responde solo JSON válido, no completes campos por intuición." },
+        { role: "user", content }
+      ],
+      response_format: { type: "json_object" },
+      temperature: 0.1,
+      max_completion_tokens: 1400
     })
   });
   const data = await response.json();
   if (!response.ok) throw new Error(data.error?.message || "El servicio de IA no pudo analizar el documento.");
-  const output = (data.output || []).flatMap(x => x.content || []).find(x => x.type === "output_text")?.text;
+  const output = data.choices?.[0]?.message?.content;
   if (!output) throw new Error("La IA no devolvió datos legibles.");
-  return JSON.parse(output);
-}
-
-async function extractWithGemini(key, mime, bytes) {
-  const b64 = Buffer.from(bytes).toString("base64");
-  const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=" + encodeURIComponent(key), {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      contents: [{ parts: [
-        { text: "Extrae datos de esta nómina o factura española. Responde en JSON. No inventes cifras. gross_amount=total devengado/base antes de deducciones; irpf_withheld=retención IRPF; social_security=deducciones trabajador SS (0 para factura); net_amount=líquido a percibir. Periodo YYYY-MM, fecha YYYY-MM-DD. Si falta un dato usa 0/cadena vacía y explica warnings. Importes positivos en euros. confidence 0..1. record_type payroll o invoice. Campos: payer,record_type,period_month,payment_date,gross_amount,irpf_withheld,social_security,net_amount,withholding_rate,notes,confidence,warnings." },
-        { inline_data: { mime_type: mime, data: b64 } }
-      ] }],
-      generationConfig: { responseMimeType: "application/json" }
-    })
-  });
-  const data = await response.json();
-  if (!response.ok) throw new Error(data.error?.message || "El servicio de IA no pudo analizar el documento.");
-  const raw = data.candidates?.[0]?.content?.parts?.map(x => x.text || "").join("");
-  if (!raw) throw new Error("La IA no devolvió datos legibles.");
-  return JSON.parse(raw.replace(/^```json\s*|\s*```$/g, ""));
+  const result = JSON.parse(output);
+  for (const key of ["gross_amount","irpf_withheld","social_security","net_amount","withholding_rate","confidence"]) result[key] = Number(result[key] || 0);
+  result.warnings = Array.isArray(result.warnings) ? result.warnings : [];
+  return result;
 }
 
 export default async function handler(req, res) {
@@ -87,10 +83,8 @@ export default async function handler(req, res) {
     if (!fileResponse.ok) throw new Error("No se pudo descargar el documento para analizarlo.");
     const bytes = Buffer.from(await fileResponse.arrayBuffer());
     if (bytes.length > 15 * 1024 * 1024) return res.status(413).json({ error: "El documento supera el límite de 15 MB." });
-    let result;
-    if (process.env.OPENAI_API_KEY) result = await extractWithOpenAI(process.env.OPENAI_API_KEY, mime, bytes, fileName);
-    else if (process.env.GEMINI_API_KEY) result = await extractWithGemini(process.env.GEMINI_API_KEY, mime, bytes);
-    else return res.status(503).json({ error: "Falta configurar OPENAI_API_KEY o GEMINI_API_KEY en Vercel." });
+    if (!process.env.GROQ_API_KEY) return res.status(503).json({ error: "Falta configurar GROQ_API_KEY en Vercel." });
+    const result = await extractWithGroq(process.env.GROQ_API_KEY, mime, bytes, fileName);
     return res.status(200).json({ data: result });
   } catch (error) {
     console.error("Payroll AI analysis:", error);
