@@ -44,7 +44,7 @@ function analyze(data, profile = {}) {
   const findings = [];
   const liquidityTarget = Math.max(cfg.minimumLiquidity, cfg.emergency * avgExpense);
 
-  if (cfg.alerts.lowBalance && !expenseHistory.hasHistory && totals.expenses === 0) findings.push({ level: "info", kind: "expenseBaseline", title: "Falta historial de gastos para estimar tu colchón", text: "Todavía no hay meses cerrados con gastos registrados suficientes para calcular una reserva de emergencia fiable.", action: "Mantendría las decisiones de inversión prudentes hasta completar el historial." });
+  if (cfg.alerts.lowBalance && !expenseHistory.hasHistory) findings.push({ level: "info", kind: "expenseBaseline", title: "Falta historial de gastos para estimar tu colchón", text: "Todavía no hay meses cerrados con gastos registrados suficientes para calcular una reserva de emergencia fiable.", action: "Mantendría las decisiones de inversión prudentes hasta completar el historial." });
   if (cfg.alerts.lowBalance && cfg.protectMinimum && cfg.minimumLiquidity > 0 && balances.liquid < cfg.minimumLiquidity) findings.push({ level: "critical", kind: "lowBalance", title: "Liquidez por debajo de tu mínimo", text: `Tienes ${money(balances.liquid)} líquidos y tu mínimo protegido es ${money(cfg.minimumLiquidity)}.`, action: "Priorizaría recuperar liquidez antes de asumir más riesgo." });
   else if (cfg.alerts.lowBalance && liquidityTarget > 0 && balances.liquid < liquidityTarget) findings.push({ level: "warn", kind: "lowBalance", title: "Colchón de seguridad por debajo del objetivo", text: `Tu liquidez es ${money(balances.liquid)} y el colchón objetivo ronda ${money(liquidityTarget)}.`, action: "Priorizaría liquidez antes de aumentar exposición a riesgo." });
 
