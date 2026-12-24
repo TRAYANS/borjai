@@ -73,8 +73,9 @@ async function extractWithGroq(key, mime, bytes, fileName) {
           { role: "user", content }
         ],
         ...(jsonMode ? { response_format: { type: "json_object" } } : {}),
+        ...(model === "openai/gpt-oss-20b" ? { include_reasoning: false, reasoning_effort: "low" } : { reasoning_format: "hidden", reasoning_effort: "none" }),
         temperature: 0,
-        max_completion_tokens: 1200
+        max_completion_tokens: 2400
       })
     });
     const data = await response.json().catch(() => ({}));
@@ -82,8 +83,15 @@ async function extractWithGroq(key, mime, bytes, fileName) {
       lastError = new Error(data.error?.message || "El servicio de IA no pudo analizar el documento.");
       continue;
     }
-    const output = data.choices?.[0]?.message?.content;
-    if (!output) { lastError = new Error("La IA no devolvió datos legibles."); continue; }
+    const message = data.choices?.[0]?.message || {};
+    const rawContent = message.content;
+    const output = typeof rawContent === "string" ? rawContent : Array.isArray(rawContent) ? rawContent.map(part => part?.text || "").join("\\n") : "";
+    if (!output.trim()) {
+      const finish = data.choices?.[0]?.finish_reason || "desconocido";
+      const detail = message.refusal || data.error?.message || "";
+      lastError = new Error(detail ? "La IA no generó el resultado: " + String(detail).slice(0,180) : "La IA terminó sin texto de salida (motivo: " + finish + ").");
+      continue;
+    }
     try {
       const result = parseModelJson(output);
       for (const field of ["gross_amount","irpf_withheld","social_security","net_amount","withholding_rate","confidence"]) result[field] = Number(result[field] || 0);
