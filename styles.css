@@ -624,3 +624,30 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   #toast-root { right: 12px; bottom: 88px; left: 12px; }
   .toast { max-width: 100%; }
 }
+
+
+/* Keep movement columns aligned identically across every yearly table. */
+.data-table { table-layout: fixed; }
+.data-table:not(.has-actions) th:nth-child(1),
+.data-table:not(.has-actions) td:nth-child(1) { width: 10%; }
+.data-table:not(.has-actions) th:nth-child(2),
+.data-table:not(.has-actions) td:nth-child(2) { width: 26%; }
+.data-table:not(.has-actions) th:nth-child(3),
+.data-table:not(.has-actions) td:nth-child(3) { width: 12%; }
+.data-table:not(.has-actions) th:nth-child(4),
+.data-table:not(.has-actions) td:nth-child(4) { width: 16%; }
+.data-table:not(.has-actions) th:nth-child(5),
+.data-table:not(.has-actions) td:nth-child(5) { width: 18%; }
+.data-table:not(.has-actions) th:nth-child(6),
+.data-table:not(.has-actions) td:nth-child(6) { width: 18%; }
+.data-table.has-actions th:nth-child(1), .data-table.has-actions td:nth-child(1) { width: 9%; }
+.data-table.has-actions th:nth-child(2), .data-table.has-actions td:nth-child(2) { width: 24%; }
+.data-table.has-actions th:nth-child(3), .data-table.has-actions td:nth-child(3) { width: 11%; }
+.data-table.has-actions th:nth-child(4), .data-table.has-actions td:nth-child(4) { width: 15%; }
+.data-table.has-actions th:nth-child(5), .data-table.has-actions td:nth-child(5) { width: 17%; }
+.data-table.has-actions th:nth-child(6), .data-table.has-actions td:nth-child(6) { width: 14%; }
+.data-table.has-actions th:nth-child(7), .data-table.has-actions td:nth-child(7) { width: 10%; }
+.data-table td { overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 760px) {
+  .data-table { table-layout: auto; }
+}
