@@ -280,7 +280,7 @@ function miniChart(){
 }
 function table(list,actions){
   if(!list.length) return '<div class="table-empty"><span data-icon="receipt"></span><p>No hay movimientos con este filtro.</p></div>';
-  return '<div class="table-shell"><table class="data-table"><thead><tr><th>Fecha</th><th>Concepto</th><th>Tipo</th><th>Categoria</th><th>Cuenta</th><th class="align-right">Importe</th>'+(actions?"<th></th>":"")+'</tr></thead><tbody>'+list.map(function(t){
+  return '<div class="table-shell"><table class="data-table'+(actions?" has-actions":"")+'"><thead><tr><th>Fecha</th><th>Concepto</th><th>Tipo</th><th>Categoria</th><th>Cuenta</th><th class="align-right">Importe</th>'+(actions?"<th></th>":"")+'</tr></thead><tbody>'+list.map(function(t){
     return '<tr><td>'+date(t.date)+'</td><td><strong>'+safe(t.merchant)+'</strong></td><td>'+badge(t.type)+'</td><td>'+safe(t.category)+'</td><td>'+accountName(t.accountId)+'</td><td class="align-right '+(t.amount>=0?"amount-positive":"amount-negative")+'">'+signed(t.amount)+'</td>'+(actions?'<td class="align-right"><button class="row-action" data-action="edit-movement" data-id="'+t.id+'" aria-label="Editar"><span data-icon="settings"></span></button><button class="row-action" data-action="delete" data-id="'+t.id+'" aria-label="Eliminar"><span data-icon="trash"></span></button></td>':"")+'</tr>';
   }).join("")+'</tbody></table></div>';
 }
