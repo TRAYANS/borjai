@@ -91,18 +91,12 @@ function totals(){
  result.estimatedTax=result.stateTax+result.regionalTax;
  result.difference=result.estimatedTax-result.withheld;
  result.taxBreakdown=[
-  "Cálculo orientativo actual de Borjai:",
-  "Bruto total registrado: "+money(result.gross),
-  "− Seguridad Social registrada: "+money(result.ss),
-  "− gasto general aplicado al trabajo: "+money(Math.min(2000,employmentGross)),
-  "= base estimada: "+money(taxable),
-  "Cuota estatal estimada tras mínimo personal: "+money(result.stateTax),
-  "+ cuota autonómica andaluza estimada tras mínimo personal: "+money(result.regionalTax),
-  "= IRPF anual estimado: "+money(result.estimatedTax),
-  "− IRPF retenido registrado: "+money(result.withheld),
-  "= diferencia teórica: "+money(result.difference),
-  "No es una liquidación fiscal; faltan datos y el cálculo es simplificado."
- ].join("\\n");
+  "Cómo se calcula:",
+  money(result.gross)+" bruto − "+money(result.ss)+" Seguridad Social − "+money(Math.min(2000,employmentGross))+" gastos = "+money(taxable)+" de base estimada.",
+  money(result.stateTax)+" IRPF estatal + "+money(result.regionalTax)+" IRPF andaluz = "+money(result.estimatedTax)+" de IRPF estimado.",
+  money(result.estimatedTax)+" estimado − "+money(result.withheld)+" ya retenido = "+money(result.difference)+" de diferencia teórica.",
+  "Cálculo orientativo, no liquidación definitiva."
+ ] .join("\\n");
  result.taxable=taxable;
  result.employmentGross=employmentGross;
  result.additionalReserve=Math.max(0,result.difference);
