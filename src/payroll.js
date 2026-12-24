@@ -79,28 +79,45 @@ function totals(){
  const year=getYear(),rows=records.filter(r=>Number(r.tax_year)===year);
  const result=rows.reduce((a,r)=>{a.gross+=Number(r.gross_amount||0);a.withheld+=Number(r.irpf_withheld||0);a.ss+=Number(r.social_security||0);a.net+=Number(r.net_amount||0);return a},{gross:0,withheld:0,ss:0,net:0});
  result.payers=new Set(rows.map(r=>normalizePayer(r.payer)).filter(Boolean)).size;
- // Estimación simplificada: cotizaciones y gasto general del trabajo; no incorpora gastos deducibles de actividad, familia ni deducciones.
  const employmentGross=rows.filter(r=>r.record_type!=="invoice").reduce((s,r)=>s+Number(r.gross_amount||0),0);
- const invoiceGross=rows.filter(r=>r.record_type==="invoice").reduce((s,r)=>s+Number(r.gross_amount||0),0);
- const taxable=Math.max(0,result.gross-result.ss-Math.min(2000,employmentGross));
+ const businessGross=rows.filter(r=>r.record_type==="invoice").reduce((s,r)=>s+Number(r.gross_amount||0),0);
+ // Trabajo: cotizaciones y 2.000 € de otros gastos deducibles.
+ result.workNet=Math.max(0,employmentGross-result.ss-Math.min(2000,employmentGross));
+ // Actividad profesional: estimación directa simplificada 2026, 10% por provisiones y gastos de difícil justificación (máximo 3.000 €).
+ result.businessExpenses=Math.min(3000,Math.max(0,businessGross)*0.10);
+ result.businessNet=Math.max(0,businessGross-result.businessExpenses);
+ // Reducción art. 20 LIRPF: se aplica si el rendimiento neto del trabajo es inferior a 19.747,50 € y las demás rentas no superan 6.500 €.
+ const otherIncome=result.businessNet;
+ let workReduction=0;
+ if(result.workNet<19747.5 && otherIncome<=6500){
+  if(result.workNet<=14852) workReduction=7302;
+  else if(result.workNet<=17673.52) workReduction=7302-1.75*(result.workNet-14852);
+  else workReduction=2364.34-1.14*(result.workNet-17673.52);
+  workReduction=Math.min(result.workNet,Math.max(0,workReduction));
+ }
+ result.workReduction=workReduction;
+ const taxable=Math.max(0,result.workNet-workReduction)+result.businessNet;
  const state=[[12450,.095],[20200,.12],[35200,.15],[60000,.185],[300000,.225],[Infinity,.245]];
  const regional=[[13000,.095],[21100,.12],[35200,.15],[60000,.185],[Infinity,.225]];
- const personal=5550+5790;
- result.stateTax=Math.max(0,taxScale(taxable,state)-taxScale(personal,state));
- result.regionalTax=Math.max(0,taxScale(taxable,regional)-taxScale(personal,regional));
+ const personalState=5550,personalRegional=5790;
+ result.stateTax=Math.max(0,taxScale(taxable,state)-taxScale(personalState,state));
+ result.regionalTax=Math.max(0,taxScale(taxable,regional)-taxScale(personalRegional,regional));
  result.estimatedTax=result.stateTax+result.regionalTax;
  result.difference=result.estimatedTax-result.withheld;
  result.taxBreakdown=[
-  "Base estimada: "+money(result.gross)+" − "+money(result.ss)+" − "+money(Math.min(2000,employmentGross))+" = "+money(taxable)+".",
-  "IRPF estimado: "+money(result.stateTax)+" estatal + "+money(result.regionalTax)+" andaluz = "+money(result.estimatedTax)+".",
-  "Diferencia: "+money(result.estimatedTax)+" estimado − "+money(result.withheld)+" retenido = "+money(result.difference)+".",
-  "Orientativo; no es una liquidación definitiva."
+  "Trabajo: "+money(employmentGross)+" bruto − "+money(result.ss)+" Seguridad Social − 2.000,00 € de otros gastos = "+money(result.workNet)+" netos; − "+money(workReduction)+" de reducción art. 20.",
+  "Actividad: "+money(businessGross)+" facturados − "+money(result.businessExpenses)+" de gastos estimados (10%) = "+money(result.businessNet)+" netos.",
+  "Base estimada: "+money(Math.max(0,result.workNet-workReduction))+" trabajo + "+money(result.businessNet)+" actividad = "+money(taxable)+".",
+  "IRPF: "+money(result.stateTax)+" estatal + "+money(result.regionalTax)+" andaluz = "+money(result.estimatedTax)+"; − "+money(result.withheld)+" retenido = "+money(result.difference)+".",
+  "Meses sin registros considerados a 0 €. Estimación provisional; actividad calculada en estimación directa simplificada y sin otros gastos ni rentas."
  ].join(" · ");
  result.taxable=taxable;
  result.employmentGross=employmentGross;
+ result.businessGross=businessGross;
  result.additionalReserve=Math.max(0,result.difference);
  result.monthsWithRecords=new Set(rows.map(r=>String(r.period_month||"").slice(0,7))).size;
- result.completeYearCoverage=result.monthsWithRecords===12;
+ // El usuario confirma que los meses sin documentos deben computar como 0 €.
+ result.completeYearCoverage=true;
  return result;
 }
 function render(){
@@ -139,11 +156,11 @@ function render(){
  <div><small>IRPF anual estimado</small><strong>${money(t.estimatedTax)}</strong></div>
  <div><small><span class="payroll-tip" tabindex="0" data-tooltip="${esc(t.taxBreakdown)}" aria-label="Ver desglose del cálculo de la diferencia teórica">Diferencia teórica</span></small><strong style="color:${t.difference>0?"#ffb36b":"#c4c8d0"}">${money(t.difference)}</strong></div>
  </div>
- <div class="payroll-callout"><b>Reserva adicional por nómina: solo se cuantifica cuando hay registros de los 12 meses.</b> Ahora mismo hay periodos del ejercicio sin documentación, así que Borjai muestra «Pendiente: faltan periodos» en lugar de inventar una cantidad o recomendar guardar 0 €. Cuando estén cargados o confirmados todos los meses, repartirá proporcionalmente cualquier diferencia positiva estimada entre las nóminas. Incluso entonces será una previsión sujeta a validar otros ingresos, gastos de actividad, obligaciones censales, IVA, reducciones y circunstancias personales. No la interpretes como cuota exacta ni como liquidación de Hacienda. Las facturas Zimmer/Vortrom se agrupan como un único pagador para el recuento, sin borrar el nombre original del documento.</div>
+ <div class="payroll-callout"><b>Los meses sin documentos se consideran 0 €</b>, según tu indicación. El cálculo separa nóminas y facturas, aplica los gastos generales del trabajo y, provisionalmente, el 10% de gastos de difícil justificación de la estimación directa simplificada para la actividad profesional (límite 3.000 €), además de comprobar la reducción por rendimientos del trabajo del artículo 20. No incluye otros gastos, rentas, deducciones ni circunstancias familiares que no estén registradas. La diferencia es orientativa, no una liquidación de Hacienda. Las facturas Zimmer/Vortrom se agrupan como un único pagador.</div>
  <div class="payroll-field" style="margin-top:14px"><label>Documentación fiscal</label><p class="payroll-note">Puedes añadir nóminas y facturas de distintos pagadores; Zimmer se registra como factura con su retención y sin IVA.</p></div>
  </section></div>
  <section class="payroll-panel" style="margin-top:16px"><h2>Historial documental</h2><p class="payroll-note">Tus documentos permanecen privados y separados de los movimientos bancarios y del patrimonio.</p>
- <div class="payroll-list">${records.length?records.slice().sort((a,b)=>String(b.payment_date).localeCompare(String(a.payment_date))).map(r=>{const extra=r.record_type==="invoice"?null:(t.completeYearCoverage&&t.employmentGross>0?t.additionalReserve*Number(r.gross_amount||0)/t.employmentGross:null);return `<article class="payroll-row"><div><strong>${esc(r.payer)} · ${r.record_type==="invoice"?"Factura":"Nómina"}</strong><small>${esc(String(r.period_month).slice(0,7))} · Bruto ${money(r.gross_amount)} · IRPF ${money(r.irpf_withheld)} · ${esc(r.document_name||"Sin archivo")}</small><small style="color:#ffbd75">Reserva adicional orientativa: ${r.record_type==="invoice"?"No aplica":(extra===null?"Pendiente: faltan periodos":money(extra))}</small></div><div class="payroll-row-actions"><button data-payroll-open="${r.id}">Ver documento</button><button data-payroll-delete="${r.id}">Eliminar</button></div></article>`;}).join(""):'<div class="payroll-empty">Todavía no hay nóminas ni facturas guardadas.</div>'}</div>
+ <div class="payroll-list">${records.length?records.slice().sort((a,b)=>String(b.payment_date).localeCompare(String(a.payment_date))).map(r=>{const extra=r.record_type==="invoice"?null:(t.completeYearCoverage&&t.employmentGross>0?t.additionalReserve*Number(r.gross_amount||0)/t.employmentGross:null);return `<article class="payroll-row"><div><strong>${esc(r.payer)} · ${r.record_type==="invoice"?"Factura":"Nómina"}</strong><small>${esc(String(r.period_month).slice(0,7))} · Bruto ${money(r.gross_amount)} · IRPF ${money(r.irpf_withheld)} · ${esc(r.document_name||"Sin archivo")}</small><small style="color:#ffbd75">Reserva adicional orientativa: ${r.record_type==="invoice"?"No aplica":(extra===null?"No aplica":(t.additionalReserve>0?money(extra):"No se estima reserva adicional"))}</small></div><div class="payroll-row-actions"><button data-payroll-open="${r.id}">Ver documento</button><button data-payroll-delete="${r.id}">Eliminar</button></div></article>`;}).join(""):'<div class="payroll-empty">Todavía no hay nóminas ni facturas guardadas.</div>'}</div>
  </section></section>`;
 }
 async function loadRecords(){
