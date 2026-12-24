@@ -163,7 +163,8 @@ async function openDocument(id){
   const title=document.createElement("strong");title.textContent=r.document_name||"Documento";
   const close=document.createElement("button");close.type="button";close.className="payroll-doc-close";close.textContent="Cerrar";
   toolbar.append(title,close);
-  const fileType=String(r.document_type||"").toLowerCase(),fileName=String(r.document_name||"").toLowerCase();\n  const isImage=fileType.startsWith("image/")||[".jpg",".jpeg",".png",".webp"].some(ext=>fileName.endsWith(ext));
+  const fileType=String(r.document_type||"").toLowerCase(),fileName=String(r.document_name||"").toLowerCase();
+  const isImage=fileType.startsWith("image/")||[".jpg",".jpeg",".png",".webp"].some(ext=>fileName.endsWith(ext));
   let viewer;
   if(isImage){viewer=document.createElement("img");viewer.className="payroll-doc-frame payroll-doc-image";viewer.alt=r.document_name||"Documento";viewer.src=url;}
   else{viewer=document.createElement("iframe");viewer.className="payroll-doc-frame";viewer.title=r.document_name||"Visor PDF";viewer.src=url;viewer.setAttribute("allow","fullscreen");}
