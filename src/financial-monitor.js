@@ -68,7 +68,7 @@ function settings(profile) {
 }
 
 function wealthChange(data) {
-  const rows = (data.snapshots || []).map(s => ({ date: String(s.date || s.month || "").slice(0, 10), value: Number(s.value ?? s.net_worth ?? 0) })).filter(s => s.date && Number.isFinite(s.value)).sort((a, b) => a.date.localeCompare(b.date));
+  const rows = (data.snapshots || []).map(s => ({ date: String(s.date || s.snapshot_date || s.month || "").slice(0, 10), value: Number(s.value ?? s.net_worth ?? 0) })).filter(s => s.date && Number.isFinite(s.value)).sort((a, b) => a.date.localeCompare(b.date));
   if (rows.length < 2) return null;
   const last = rows.at(-1), previous = rows.at(-2), base = Math.abs(previous.value);
   return { change: last.value - previous.value, ratio: base ? (last.value - previous.value) / base : 0 };
@@ -97,10 +97,11 @@ export function analyzeFinancialRisk(data, profile = {}) {
   const duplicates = financialEngine.duplicates(data.transactions || []);
   const findings = [];
   const history = wealthChange(data);
-  const monthlyExpenses = financialEngine.historicalMonthlyExpenses(data.transactions || [], 4).slice(1);
-  const avgExpense = monthlyExpenses.length ? monthlyExpenses.reduce((s, x) => s + x.expenses, 0) / monthlyExpenses.length : total.expenses;
+  const expenseHistory = financialEngine.averageCompletedMonthlyExpenses(data.transactions || [], 3);
+  const avgExpense = expenseHistory.hasHistory ? expenseHistory.average : total.expenses;
   const liquidityTarget = Math.max(cfg.minimumLiquidity, cfg.emergency * avgExpense);
 
+  if (cfg.alerts.lowBalance && !expenseHistory.hasHistory) findings.push({ level: "info", kind: "expenseBaseline", title: "Falta historial de gastos para estimar tu colchón", text: "Todavía no hay meses cerrados con gastos registrados suficientes para calcular una reserva de emergencia fiable.", action: "Mantendría las decisiones de inversión prudentes hasta completar el historial." });
   if (cfg.alerts.lowBalance && cfg.protectMinimum && cfg.minimumLiquidity > 0 && balance.liquid < cfg.minimumLiquidity) {
     findings.push({ level: "critical", kind: "lowBalance", title: "Liquidez por debajo de tu mínimo", text: `Tienes ${money(balance.liquid)} líquidos y has marcado ${money(cfg.minimumLiquidity)} como intocables.`, action: "No aumentaría el riesgo ni haría nuevas aportaciones hasta recuperar el colchón." });
   } else if (cfg.alerts.lowBalance && liquidityTarget > 0 && balance.liquid < liquidityTarget) {
@@ -135,7 +136,7 @@ export function analyzeFinancialRisk(data, profile = {}) {
   const cryptoRatio = balance.netWorth > 0 ? cryptoValue / balance.netWorth : 0;
   if (cfg.alerts.investment && excluded.some(x => x.includes("bitcoin") || x.includes("cripto")) && cryptoValue > 0) findings.push({ level: "warn", kind: "investment", title: "Hay una inversión que has excluido", text: `Criptomonedas representa aproximadamente ${Math.round(cryptoRatio * 100)}% del patrimonio registrado.`, action: "No recomendaría aumentar esa exposición; primero decidiría si quieres mantener o reducir la posición." });
 
-  if (cfg.alerts.goal && (data.goals || []).some(g => Number(g.target_amount || 0) > Number(g.current_amount || 0) && g.date && new Date(g.date) < new Date(Date.now() + 180 * 86400000))) findings.push({ level: "warn", kind: "goal", title: "Un objetivo puede quedarse corto", text: "Hay una meta próxima a su fecha que todavía no está financiada al 100%.", action: "Separaría una aportación específica para esa meta antes de asumir más riesgo." });
+  if (cfg.alerts.goal && (data.goals || []).some(g => Number(g.target_amount || 0) > Number(g.current_amount || 0) && (g.date || g.target_date) && new Date(g.date || g.target_date) < new Date(Date.now() + 180 * 86400000))) findings.push({ level: "warn", kind: "goal", title: "Un objetivo puede quedarse corto", text: "Hay una meta próxima a su fecha que todavía no está financiada al 100%.", action: "Separaría una aportación específica para esa meta antes de asumir más riesgo." });
 
   findings.sort((a, b) => ({ critical: 0, warn: 1, info: 2, good: 3 }[a.level] - ({ critical: 0, warn: 1, info: 2, good: 3 }[b.level])));
   if (!findings.length) findings.push({ level: "good", kind: "stable", title: "Situación estable", text: "No he encontrado una señal financiera que requiera actuar ahora mismo.", action: "Mantendría el plan y seguiría acumulando datos." });

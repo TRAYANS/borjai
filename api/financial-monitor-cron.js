@@ -36,18 +36,19 @@ function analyze(data, profile = {}) {
   const totals = financialEngine.monthlyTotals(transactions, month());
   const balances = financialEngine.balances(data);
   const health = financialEngine.healthScore(data, month());
-  const history = financialEngine.historicalMonthlyExpenses(transactions, 4).slice(1);
-  const avgExpense = history.length ? history.reduce((s, x) => s + x.expenses, 0) / history.length : totals.expenses;
+  const expenseHistory = financialEngine.averageCompletedMonthlyExpenses(transactions, 3);
+  const avgExpense = expenseHistory.hasHistory ? expenseHistory.average : totals.expenses;
   const recurring = financialEngine.recurringPayments(transactions);
   const anomalies = financialEngine.anomalies(transactions, month());
   const duplicates = financialEngine.duplicates(transactions);
   const findings = [];
   const liquidityTarget = Math.max(cfg.minimumLiquidity, cfg.emergency * avgExpense);
 
+  if (cfg.alerts.lowBalance && !expenseHistory.hasHistory) findings.push({ level: "info", kind: "expenseBaseline", title: "Falta historial de gastos para estimar tu colchón", text: "Todavía no hay meses cerrados con gastos registrados suficientes para calcular una reserva de emergencia fiable.", action: "Mantendría las decisiones de inversión prudentes hasta completar el historial." });
   if (cfg.alerts.lowBalance && cfg.protectMinimum && cfg.minimumLiquidity > 0 && balances.liquid < cfg.minimumLiquidity) findings.push({ level: "critical", kind: "lowBalance", title: "Liquidez por debajo de tu mínimo", text: `Tienes ${money(balances.liquid)} líquidos y tu mínimo protegido es ${money(cfg.minimumLiquidity)}.`, action: "Priorizaría recuperar liquidez antes de asumir más riesgo." });
   else if (cfg.alerts.lowBalance && liquidityTarget > 0 && balances.liquid < liquidityTarget) findings.push({ level: "warn", kind: "lowBalance", title: "Colchón de seguridad por debajo del objetivo", text: `Tu liquidez es ${money(balances.liquid)} y el colchón objetivo ronda ${money(liquidityTarget)}.`, action: "Priorizaría liquidez antes de aumentar exposición a riesgo." });
 
-  const snapshots = (data.snapshots || []).map(s => ({ date: String(s.date || s.month || "").slice(0, 10), value: Number(s.value ?? s.net_worth ?? 0) })).filter(x => x.date && Number.isFinite(x.value)).sort((a, b) => a.date.localeCompare(b.date));
+  const snapshots = (data.snapshots || []).map(s => ({ date: String(s.date || s.snapshot_date || s.month || "").slice(0, 10), value: Number(s.value ?? s.net_worth ?? 0) })).filter(x => x.date && Number.isFinite(x.value)).sort((a, b) => a.date.localeCompare(b.date));
   if (cfg.alerts.wealthDrop && snapshots.length > 1) {
     const last = snapshots.at(-1), prev = snapshots.at(-2), ratio = Math.abs(prev.value) ? (last.value - prev.value) / Math.abs(prev.value) : 0;
     if (ratio < -0.08) findings.push({ level: "critical", kind: "wealthDrop", title: "Caída relevante del patrimonio", text: `El patrimonio registrado ha caído ${Math.round(Math.abs(ratio) * 100)}% (${money(Math.abs(last.value - prev.value))}) respecto al registro anterior.`, action: "Revisaría primero qué movimiento o inversión explica la caída." });
@@ -66,7 +67,7 @@ function analyze(data, profile = {}) {
   if (cfg.alerts.recurring && recurring.length) { const r = recurring[0]; findings.push({ level: "info", kind: "recurring", title: "Pago recurrente detectado", text: `${r.merchant}: ${money(r.amount)} aproximadamente cada ${Math.round(r.avgGap)} días.`, action: "Revisaría si sigue siendo necesario; los pagos repetidos son candidatos a recorte." }); }
   if (cfg.alerts.duplicate && duplicates.length) findings.push({ level: "warn", kind: "duplicate", title: "Posible movimiento duplicado", text: `${duplicates.length} coincidencia(s) requieren revisión.`, action: "No lo eliminaría automáticamente; confirma primero el cargo." });
   if (cfg.alerts.category && anomalies.length) { const a = anomalies[0]; findings.push({ level: "warn", kind: "anomaly", title: "Gasto fuera de tu patrón habitual", text: `${a.merchant}: ${money(a.amount)} frente a una media de ${money(a.average)}.`, action: "Si no era extraordinario, lo usaría como señal para ajustar esa categoría." }); }
-  if (cfg.alerts.goal && (data.goals || []).some(g => Number(g.target_amount || 0) > Number(g.current_amount || 0) && g.date && new Date(g.date) < new Date(Date.now() + 180 * 86400000))) findings.push({ level: "warn", kind: "goal", title: "Un objetivo puede quedarse corto", text: "Hay una meta próxima a su fecha que todavía no está financiada al 100%.", action: "Separaría una aportación específica antes de asumir más riesgo." });
+  if (cfg.alerts.goal && (data.goals || []).some(g => Number(g.target_amount || 0) > Number(g.current_amount || 0) && (g.date || g.target_date) && new Date(g.date || g.target_date) < new Date(Date.now() + 180 * 86400000))) findings.push({ level: "warn", kind: "goal", title: "Un objetivo puede quedarse corto", text: "Hay una meta próxima a su fecha que todavía no está financiada al 100%.", action: "Separaría una aportación específica antes de asumir más riesgo." });
   findings.sort((a, b) => ({ critical: 0, warn: 1, info: 2, good: 3 }[a.level] - ({ critical: 0, warn: 1, info: 2, good: 3 }[b.level])));
   if (!findings.length) findings.push({ level: "good", kind: "stable", title: "Situación estable", text: "No he encontrado una señal financiera que requiera actuar ahora mismo.", action: "Mantendría el plan y seguiría acumulando datos." });
   return { generatedAt: new Date().toISOString(), date: today(), totals, balances, health, findings, recurring, anomalies, duplicates };
