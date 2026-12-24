@@ -96,7 +96,7 @@ function totals(){
   money(result.stateTax)+" IRPF estatal + "+money(result.regionalTax)+" IRPF andaluz = "+money(result.estimatedTax)+" de IRPF estimado.",
   money(result.estimatedTax)+" estimado − "+money(result.withheld)+" ya retenido = "+money(result.difference)+" de diferencia teórica.",
   "Cálculo orientativo, no liquidación definitiva."
- ] .join("\\n");
+ ] .join("\n");
  result.taxable=taxable;
  result.employmentGross=employmentGross;
  result.additionalReserve=Math.max(0,result.difference);
