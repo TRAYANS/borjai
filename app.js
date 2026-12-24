@@ -82,6 +82,19 @@ let chat = [];
 let filter = { search:"", type:"all", year:"all" };
 let api = await createFinancialApi({ localKey: KEY, fallbackFactory: seed });
 let state = await load();
+function ensureAutocredit(){
+  let changed=false;
+  const purchase=state.transactions.find(t=>String(t.merchant||"").includes("IMEIYO")&&Math.abs(Number(t.amount))===1449);
+  const first=state.transactions.find(t=>String(t.merchant||"").includes("AUTOCREDITO IPHONE 18 PRO MAX")&&Math.abs(Number(t.amount))===140);
+  if(purchase&&purchase.type!=="loan_issued"){purchase.type="loan_issued";purchase.category="Autocrédito";changed=true;}
+  if(first&&first.type!=="loan_repayment"){first.type="loan_repayment";first.category="Autocrédito";changed=true;}
+  if(!state.assets.some(a=>a.id==="autocredito-iphone18")){state.assets.push({id:"autocredito-iphone18",name:"Autopréstamo · iPhone 18 Pro Max",ticker:"",group:"Autocréditos",type:"Préstamo personal",value:1449,cost:1449});changed=true;}
+  if(first&&!first.loanId){first.loanId="autocredito-iphone18";changed=true;}
+  if(purchase&&!purchase.loanId){purchase.loanId="autocredito-iphone18";changed=true;}
+  return changed;
+}
+const autocreditChanged=ensureAutocredit();
+if(autocreditChanged){try{state=await api.saveState(state);}catch(e){console.error("No se pudo inicializar el autocrédito",e);}}
 
 function icon(name) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + (ICONS[name] || ICONS.info) + '</svg>'; }
 function hydrate(scope) { (scope || document).querySelectorAll("[data-icon]").forEach(function(n){ n.innerHTML = icon(n.dataset.icon); }); }
