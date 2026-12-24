@@ -91,12 +91,11 @@ function totals(){
  result.estimatedTax=result.stateTax+result.regionalTax;
  result.difference=result.estimatedTax-result.withheld;
  result.taxBreakdown=[
-  "Cómo se calcula:",
-  money(result.gross)+" bruto − "+money(result.ss)+" Seguridad Social − "+money(Math.min(2000,employmentGross))+" gastos = "+money(taxable)+" de base estimada.",
-  money(result.stateTax)+" IRPF estatal + "+money(result.regionalTax)+" IRPF andaluz = "+money(result.estimatedTax)+" de IRPF estimado.",
-  money(result.estimatedTax)+" estimado − "+money(result.withheld)+" ya retenido = "+money(result.difference)+" de diferencia teórica.",
-  "Cálculo orientativo, no liquidación definitiva."
- ] .join("\n");
+  "Base estimada: "+money(result.gross)+" − "+money(result.ss)+" − "+money(Math.min(2000,employmentGross))+" = "+money(taxable)+".",
+  "IRPF estimado: "+money(result.stateTax)+" estatal + "+money(result.regionalTax)+" andaluz = "+money(result.estimatedTax)+".",
+  "Diferencia: "+money(result.estimatedTax)+" estimado − "+money(result.withheld)+" retenido = "+money(result.difference)+".",
+  "Orientativo; no es una liquidación definitiva."
+ ].join(" · ");
  result.taxable=taxable;
  result.employmentGross=employmentGross;
  result.additionalReserve=Math.max(0,result.difference);
