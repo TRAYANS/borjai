@@ -40,7 +40,7 @@ export function balances(data = {}) {
   const liabilities = data.liabilities || data.debts || [];
   const liquid = accounts.filter(account => !isBrokerAccount(account)).reduce((sum, account) => sum + accountBalance(account), 0);
   const brokerBalances = accounts.filter(isBrokerAccount).reduce((sum, account) => sum + accountBalance(account), 0);
-  const registeredAssets = assets.reduce((sum, asset) => sum + num(asset.current_value ?? asset.value), 0);
+  // Los autocréditos son movimientos internos: no representan patrimonio adicional.\n  const registeredAssets = assets.filter(asset => normalizeName(asset.group || asset.category) !== "autocreditos").reduce((sum, asset) => sum + num(asset.current_value ?? asset.value), 0);
   const investedAssets = registeredAssets + brokerBalances;
   const debt = liabilities.reduce((sum, liability) => sum + num(liability.outstanding_balance ?? liability.current_balance ?? liability.balance), 0);
   return { liquid, investedAssets, brokerBalances, registeredAssets, debt, netWorth: liquid + investedAssets - debt };
@@ -148,7 +148,7 @@ export function healthScore(data = {}, month = monthKey()) {
   const investedRatio = balance.netWorth > 0 ? invested / balance.netWorth : 0;
   const allocationValues = [];
   for (const account of data.accounts || []) if (isActiveAccount(account)) allocationValues.push(accountBalance(account));
-  for (const asset of assets) allocationValues.push(assetValue(asset));
+  for (const asset of assets) if (assetGroup(asset) !== "autocreditos") allocationValues.push(assetValue(asset));
   const maxAllocation = balance.netWorth > 0 ? allocationValues.reduce((maximum, value) => Math.max(maximum, Math.max(0, value) / balance.netWorth), 0) : 0;
   const goals = data.goals || [];
   const validGoals = goals.filter(goal => num(goal.target_amount ?? goal.target) > 0);
