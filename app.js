@@ -89,8 +89,8 @@ function ensureAutocredit(){
   if(purchase&&purchase.type!=="loan_issued"){purchase.type="loan_issued";purchase.category="Autocrédito";changed=true;}
   if(first&&first.type!=="loan_repayment"){first.type="loan_repayment";first.category="Autocrédito";changed=true;}
   if(!state.assets.some(a=>a.id==="autocredito-iphone18")){state.assets.push({id:"autocredito-iphone18",name:"Autopréstamo · iPhone 18 Pro Max",ticker:"",group:"Autocréditos",type:"Préstamo personal",value:1449,cost:1449});changed=true;}
-  if(first&&!first.loanId){first.loanId="autocredito-iphone18";changed=true;}
-  if(purchase&&!purchase.loanId){purchase.loanId="autocredito-iphone18";changed=true;}
+  if(first&&(!first.loanId||first.subcategory!=="autocredito-iphone18")){first.loanId="autocredito-iphone18";first.subcategory="autocredito-iphone18";changed=true;}
+  if(purchase&&(!purchase.loanId||purchase.subcategory!=="autocredito-iphone18")){purchase.loanId="autocredito-iphone18";purchase.subcategory="autocredito-iphone18";changed=true;}
   return changed;
 }
 const autocreditChanged=ensureAutocredit();
