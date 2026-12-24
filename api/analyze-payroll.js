@@ -70,7 +70,7 @@ async function extractWithGroq(key, mime, bytes, fileName) {
         model,
         messages: jsonMode ? messages : [
           { role: "system", content: "Responde solo con JSON válido. No uses bloques Markdown." },
-          { role: "user", content: instruction + (mime === "application/pdf" ? "\\n\\n" + content.slice(instruction.length) : " Analiza la imagen adjunta y devuelve todos los campos indicados.") }
+          { role: "user", content }
         ],
         ...(jsonMode ? { response_format: { type: "json_object" } } : {}),
         temperature: 0,
