@@ -61,8 +61,8 @@ export function historicalMonthlyExpenses(transactions = [], months = 3) {
 export function averageCompletedMonthlyExpenses(transactions = [], months = 3) {
   const completed = historicalMonthlyExpenses(transactions, months + 1).slice(1);
   if (!completed.length) return { average: 0, months: 0, hasHistory: false, values: [] };
-  const values = completed.map(item => item.expenses);
-  return { average: values.reduce((sum, value) => sum + value, 0) / values.length, months: completed.length, hasHistory: values.some(value => value > 0), values };
+  const values = completed.map(item => item.expenses).filter(value => value > 0);
+  return { average: values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : 0, months: values.length, hasHistory: values.length > 0, values };
 }
 
 export function recurringPayments(transactions = []) {
