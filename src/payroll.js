@@ -5,15 +5,17 @@ const BUCKET = "payroll-documents";
 const STYLE_ID = "payroll-feature-style";
 const money = value => new Intl.NumberFormat("es-ES",{style:"currency",currency:"EUR"}).format(Number(value||0));
 const esc = value => String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[c]));
-let client, user, records = [], busy = false;
+let client, user, records = [], busy = false, runtimeConfig, accessToken, analyzedPath = null;
 
 async function connect(){
-  const config = await loadRuntimeConfig();
-  if(!hasSupabaseConfig(config)) throw new Error("No hay conexión con Supabase.");
-  client = await createSupabaseClient(config);
+  runtimeConfig = await loadRuntimeConfig();
+  if(!hasSupabaseConfig(runtimeConfig)) throw new Error("No hay conexión con Supabase.");
+  client = await createSupabaseClient(runtimeConfig);
   const result = await client.auth.getUser();
   if(result.error || !result.data?.user) throw new Error("La sesión ha caducado. Vuelve a iniciar sesión.");
   user = result.data.user;
+  try { accessToken = JSON.parse(localStorage.getItem("borjai:supabase:session:v1")||"{}").access_token; } catch (_) {}
+  if(!accessToken) throw new Error("No se ha podido recuperar la sesión segura.");
 }
 function style(){
  if(document.getElementById(STYLE_ID)) return;
@@ -71,7 +73,8 @@ function render(){
  <div class="payroll-field"><label>Seguridad Social (€)</label><input name="social_security" type="number" min="0" step=".01" value="0"></div>
  <div class="payroll-field"><label>Neto cobrado (€)</label><input name="net_amount" type="number" min="0" step=".01" required></div>
  <div class="payroll-field full"><label>Documento (PDF, JPG o PNG · máx. 15 MB)</label><input name="document" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" required></div>
- <div class="payroll-field full"><label>Notas</label><textarea name="notes" rows="2" placeholder="Pagas extra, atrasos, particularidades..."></textarea></div>
+ <div class="payroll-field full"><button class="payroll-btn secondary" type="button" id="payroll-ai">✨ Analizar documento con IA y rellenar datos</button><small id="payroll-ai-status" class="payroll-note">Selecciona una nómina o factura; la IA leerá los importes y fechas para completar el formulario.</small></div>
+ <div class="payroll-field full"><label>Notas / observaciones detectadas</label><textarea name="notes" rows="2" placeholder="La IA añadirá aquí observaciones..."></textarea></div>
  <div class="payroll-field full"><button class="payroll-btn" type="submit">Guardar documento y datos</button></div>
  </form></section>
  <section class="payroll-panel"><h2>Análisis de retenciones · ${year}</h2><p class="payroll-note">Resumen de lo realmente retenido en los documentos guardados. La previsión fiscal requiere conocer todos los pagadores y circunstancias personales.</p>
@@ -93,6 +96,34 @@ async function loadRecords(){
  const r=await client.from("payroll_records").select("*").eq("user_id",user.id).order("payment_date",{ascending:false});
  if(r.error)throw r.error;records=r.data||[];render();
 }
+function apiHeaders(extra={}){return {apikey:runtimeConfig.supabaseAnonKey,Authorization:"Bearer "+accessToken,...extra};}
+async function uploadPrivate(file){
+ const safeName=file.name.normalize("NFD").replace(/[^\w.-]+/g,"_").slice(-100),path=user.id+"/"+Date.now()+"-"+crypto.randomUUID()+"-"+safeName;
+ const response=await fetch(runtimeConfig.supabaseUrl+"/storage/v1/object/"+BUCKET+"/"+path,{method:"POST",headers:apiHeaders({"Content-Type":file.type,"x-upsert":"false"}),body:file});
+ const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.message||data.error||"No se pudo subir el documento.");
+ return path;
+}
+async function analyzeDocument(){
+ const form=document.getElementById("payroll-form"),file=form?.elements.document.files?.[0],button=document.getElementById("payroll-ai"),status=document.getElementById("payroll-ai-status");
+ if(!file){toast("Selecciona primero la nómina o factura.",true);return;}
+ if(file.size>15*1024*1024){toast("El documento supera 15 MB.",true);return;}
+ if(!["application/pdf","image/jpeg","image/png","image/webp"].includes(file.type)){toast("Formato no admitido.",true);return;}
+ button.disabled=true;button.textContent="Analizando documento…";status.textContent="Subiendo el documento de forma privada y leyendo sus datos…";
+ try{
+  await connect();
+  if(!analyzedPath) analyzedPath=await uploadPrivate(file);
+  const response=await fetch("/api/analyze-payroll",{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+accessToken},body:JSON.stringify({path:analyzedPath,mime:file.type,fileName:file.name})});
+  const payload=await response.json();if(!response.ok)throw new Error(payload.error||"No se pudo analizar.");
+  const x=payload.data||{},set=(name,value)=>{if(value!==undefined&&value!==null&&value!=="")form.elements[name].value=value;};
+  set("payer",x.payer);set("record_type",x.record_type);set("period_month",x.period_month);set("payment_date",x.payment_date);
+  set("gross_amount",x.gross_amount);set("irpf_withheld",x.irpf_withheld);set("social_security",x.social_security);set("net_amount",x.net_amount);
+  set("notes",[x.notes,...(x.warnings||[])].filter(Boolean).join(" · "));
+  const confidence=Math.round(Number(x.confidence||0)*100);
+  status.textContent="Análisis completado · confianza estimada "+confidence+"%. Revisa los campos y las advertencias antes de guardar."+(x.warnings?.length?" "+x.warnings.join(" "):"");
+  toast("La IA ha rellenado los datos. Revísalos antes de guardar.");
+ }catch(e){status.textContent=e.message||"Error en el análisis.";toast(status.textContent,true);}
+ finally{button.disabled=false;button.textContent="✨ Analizar documento con IA y rellenar datos";}
+}
 function toast(message,error=false){const node=document.createElement("div");node.className="fm-toast"+(error?" critical":"");node.textContent=message;document.body.appendChild(node);setTimeout(()=>node.remove(),4500)}
 async function saveRecord(form){
  if(busy)return;busy=true;
@@ -104,27 +135,25 @@ async function saveRecord(form){
   if(!["application/pdf","image/jpeg","image/png","image/webp"].includes(file.type))throw new Error("Formato no admitido. Usa PDF, JPG, PNG o WEBP.");
   const gross=Number(d.get("gross_amount")),irpf=Number(d.get("irpf_withheld")),ss=Number(d.get("social_security")||0),net=Number(d.get("net_amount"));
   if(!payer||!period||![gross,irpf,ss,net].every(Number.isFinite)||gross<=0||irpf<0||irpf>gross||ss<0||net<0)throw new Error("Revisa el pagador y los importes.");
-  const safeName=file.name.normalize("NFD").replace(/[^\w.-]+/g,"_").slice(-100),path=user.id+"/"+Date.now()+"-"+crypto.randomUUID()+"-"+safeName;
-  const upload=await client.storage.from(BUCKET).upload(path,file,{contentType:file.type,upsert:false});
-  if(upload.error)throw upload.error;
+  const path=analyzedPath||await uploadPrivate(file);
   const record={user_id:user.id,payer,record_type:d.get("record_type"),period_month:period+"-01",payment_date:d.get("payment_date"),gross_amount:gross,irpf_withheld:irpf,social_security:ss,net_amount:net,document_path:path,document_name:file.name,notes:String(d.get("notes")||"").trim(),tax_year:Number(period.slice(0,4))};
-  const saved=await client.from("payroll_records").insert(record).select("*").single();
-  if(saved.error){await client.storage.from(BUCKET).remove([path]);throw saved.error;}
-  records.unshift(saved.data);render();toast("Documento guardado y datos añadidos al análisis."); 
+  const response=await fetch(runtimeConfig.supabaseUrl+"/rest/v1/payroll_records?select=*",{method:"POST",headers:apiHeaders({"Content-Type":"application/json",Prefer:"return=representation"}),body:JSON.stringify(record)});
+  const data=await response.json();if(!response.ok)throw new Error(data.message||"No se pudo guardar el registro.");
+  records.unshift(data[0]);analyzedPath=null;render();toast("Documento guardado y datos añadidos al análisis."); 
  }catch(e){toast(e.message||"No se pudo guardar el documento.",true);}
  finally{busy=false;}
 }
 async function openDocument(id){
  const r=records.find(x=>x.id===id);if(!r?.document_path)return;
- const result=await client.storage.from(BUCKET).createSignedUrl(r.document_path,60);
- if(result.error){toast(result.error.message,true);return;}
- window.open(result.data.signedUrl,"_blank","noopener");
+ const response=await fetch(runtimeConfig.supabaseUrl+"/storage/v1/object/sign/"+BUCKET+"/"+r.document_path,{method:"POST",headers:apiHeaders({"Content-Type":"application/json"}),body:JSON.stringify({expiresIn:60})});
+ const data=await response.json();if(!response.ok){toast(data.message||"No se pudo abrir el documento.",true);return;}
+ window.open(runtimeConfig.supabaseUrl+"/storage/v1"+data.signedURL,"_blank","noopener");
 }
 async function deleteRecord(id){
  const r=records.find(x=>x.id===id);if(!r||!confirm("¿Eliminar este documento y sus datos fiscales?"))return;
- const db=await client.from("payroll_records").delete().eq("id",id).eq("user_id",user.id);
- if(db.error){toast(db.error.message,true);return;}
- if(r.document_path){const f=await client.storage.from(BUCKET).remove([r.document_path]);if(f.error)toast("Registro eliminado, pero no se pudo borrar el archivo: "+f.error.message,true);}
+ const db=await fetch(runtimeConfig.supabaseUrl+"/rest/v1/payroll_records?id=eq."+encodeURIComponent(id)+"&user_id=eq."+encodeURIComponent(user.id),{method:"DELETE",headers:apiHeaders()});
+ if(!db.ok){toast("No se pudo eliminar el registro.",true);return;}
+ if(r.document_path){const f=await fetch(runtimeConfig.supabaseUrl+"/storage/v1/object/"+BUCKET+"/"+r.document_path,{method:"DELETE",headers:apiHeaders()});if(!f.ok)toast("Registro eliminado, pero no se pudo borrar el archivo.",true);}
  records=records.filter(x=>x.id!==id);render();toast("Documento y registro eliminados.");
 }
 function attach(){
@@ -134,10 +163,12 @@ function attach(){
   if(e.target.closest('[data-view="nominas"]')){e.preventDefault();open();}
   const view=e.target.closest("#app-view");
   if(!view)return;
+  if(e.target.closest("#payroll-ai")){analyzeDocument();return;}
   const openBtn=e.target.closest("[data-payroll-open]");if(openBtn){openDocument(openBtn.dataset.payrollOpen);return;}
   const del=e.target.closest("[data-payroll-delete]");if(del)deleteRecord(del.dataset.payrollDelete);
   if(e.target.closest("[data-payroll-refresh]"))loadRecords().catch(err=>toast(err.message,true));
  });
+ document.addEventListener("change",e=>{if(e.target.matches('#payroll-form [name="document"]'))analyzedPath=null;});
  document.addEventListener("submit",e=>{if(e.target.id==="payroll-form"){e.preventDefault();saveRecord(e.target);}});
 }
 async function open(){
