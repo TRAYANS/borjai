@@ -22,10 +22,10 @@ function accountBalance(account) {
 function isOpeningBalance(transaction) {
   const type = String(transaction?.type || "").toLowerCase();
   const text = [transaction?.merchant,transaction?.description,transaction?.notes,transaction?.subcategory,transaction?.category,transaction?.category_name]
-    .map(value => String(value || "").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase())
+    .map(value => String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase())
     .join(" ");
   return ["opening_balance","initial_balance","opening-balance","saldo_inicial"].includes(type)
-    || /\\b(saldo|balance) (inicial|de apertura|de partida)\\b|\\b(apertura|saldo inicial)\\b/.test(text);
+    || ["saldo inicial","balance inicial","saldo de apertura","balance de apertura","saldo de partida"].some(label => text.includes(label));
 }
 
 export function classifyTransactions(transactions = []) {
