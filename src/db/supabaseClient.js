@@ -56,6 +56,22 @@ function createQuery(baseUrl, anonKey, token, table) {
         return { data, error: null };
       });
     },
+    update(values) {
+      const state = { filters: [] };
+      const chain = {
+        eq(column, value) { state.filters.push([column, `eq.${value}`]); return chain; },
+        then(resolve, reject) {
+          const url = new URL(`/rest/v1/${table}`, baseUrl);
+          state.filters.forEach(([key, value]) => url.searchParams.set(key, value));
+          return request(url, { method: "PATCH", headers: { ...headers, "Content-Type": "application/json", Prefer: "return=minimal" }, body: JSON.stringify(values) }).then(async response => {
+            const data = await response.json().catch(() => null);
+            if (!response.ok) return { data: null, error: queryError(data, response.status) };
+            return { data, error: null };
+          }).then(resolve, reject);
+        }
+      };
+      return chain;
+    },
     delete() {
       const state = { filters: [] };
       const chain = {
