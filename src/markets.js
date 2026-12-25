@@ -64,13 +64,13 @@ function injectStyles(){if(document.getElementById("markets-v13-style"))return;c
 function card(a,x){return `<article class="market-card"><span class="market-symbol">${esc(a.symbol)}</span><span class="market-region"> · ${esc(a.region)}</span><h3>${esc(a.name)}</h3><div class="market-price">${x?fmt(x.price):"—"}</div><div class="market-change ${x?cls(x.change):"market-flat"}">${x?pct(x.change):"Cargando…"}</div></article>`}
 async function loadSection(list,root,loader){
  root.innerHTML=list.map(a=>card(a,null)).join("");
- const results=await Promise.allSettled(list.map(a=>loader(a)));
- let ok=0;
- results.forEach((result,i)=>{const node=root.children[i];if(!node)return;if(result.status==="fulfilled"){node.outerHTML=card(list[i],result.value);ok++;}else{const label=node.querySelector(".market-change");if(label)label.innerHTML='<span class="market-error">No disponible</span>'; }});
+ let cursor=0,ok=0;
+ async function worker(){while(true){const i=cursor++;if(i>=list.length)return;try{const value=await loader(list[i]);const node=root.children[i];if(node){node.outerHTML=card(list[i],value);ok++;}}catch(e){const node=root.children[i],label=node?.querySelector(".market-change");if(label)label.innerHTML='<span class="market-error">No disponible</span>';}}}
+ await Promise.all(Array.from({length:Math.min(6,list.length)},worker));
  return ok;
 }
 function ideas(state){
-  const assets=Array.isArray(state?.assets)?state.assets:[],crypto=assets.filter(a=>a.group==="Criptomonedas").reduce((s,a)=>s+Number(a.value||0),0),total=assets.reduce((s,a)=>s+Number(a.value||0),0)||1;
+  const assets=Array.isArray(state?.assets)?state.assets:[],portfolio=Array.isArray(state?.investments)?state.investments:[],cryptoLocal=assets.filter(a=>a.group==="Criptomonedas").reduce((s,a)=>s+Number(a.value||0),0),cryptoPortfolio=portfolio.filter(a=>String(a.type||"").toLowerCase()==="crypto").reduce((s,a)=>s+Number(a.current_value||0),0),crypto=cryptoLocal+cryptoPortfolio,total=assets.reduce((s,a)=>s+Number(a.value||0),0)+portfolio.reduce((s,a)=>s+Number(a.current_value||0),0)||1;
   return IDEAS.map((x,i)=>({name:x[0],symbol:x[1],type:x[2],risk:x[3],reason:x[4],score:Math.max(50,Math.min(95,76-i*3+(crypto/total>.15&&i<3?6:0)))})).sort((a,b)=>b.score-a.score).slice(0,4);
 }
 export async function renderMarkets(state){
