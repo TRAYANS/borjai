@@ -3,7 +3,7 @@ import { createSupabaseClient } from "./db/supabaseClient.js";
 const euro=new Intl.NumberFormat("es-ES",{style:"currency",currency:"EUR",minimumFractionDigits:2,maximumFractionDigits:2});
 const number=new Intl.NumberFormat("es-ES",{maximumFractionDigits:8});
 const esc=v=>String(v??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-let busy=false;
+let busy=false;let lastAutoQuoteAt=0;let autoQuotePromise=null;
 async function getPortfolio(){
   const config=await loadRuntimeConfig();
   if(!hasSupabaseConfig(config))throw Error("No hay conexión con Supabase.");
@@ -57,7 +57,40 @@ function syncSummary(rows){
   if(copy)copy.textContent=share>.15?"Las criptomonedas representan "+(share*100).toLocaleString("es-ES",{maximumFractionDigits:1})+" % de la cartera. Valora reforzar la parte diversificada en próximas aportaciones.":"La exposición a cripto se mantiene por debajo del 15 % de la cartera.";
  }
 }
-async function render(){const view=document.querySelector("#app-view .view");if(!view||!document.querySelector('[data-view="inversiones"].is-active'))return;style();let section=document.getElementById("investment-live");if(!section){section=document.createElement("section");section.id="investment-live";section.className="investment-live";const table=view.querySelector(".table-shell");if(table)table.before(section);else view.append(section)}section.innerHTML='<div class="investment-live-head"><div><div class="section-kicker">Cartera conectada</div><h2 class="panel-title">Mis activos en bolsa</h2><span class="panel-note">Posiciones guardadas en tu cuenta, con valoración en euros.</span></div><div class="investment-live-actions"><button class="btn btn-small" id="investment-live-refresh">Actualizar cotizaciones</button><span class="investment-live-updated" id="investment-live-updated">Última actualización: consultando…</span></div></div><div class="investment-live-message">Cargando tus posiciones…</div>';const refresh=section.querySelector("#investment-live-refresh");refresh.onclick=async()=>{if(busy)return;busy=true;refresh.disabled=true;refresh.textContent="Actualizando…";try{const data=await getPortfolio();if(!data.token)throw Error("No se encontró una sesión activa.");const response=await fetch("/api/investment-quotes",{method:"POST",headers:{Authorization:"Bearer "+data.token}}),result=await response.json();if(!response.ok||!result.ok)throw Error(result.error||"No se pudieron actualizar las cotizaciones.");await render()}catch(e){const msg=section.querySelector(".investment-live-message");if(msg)msg.textContent=e.message||"Error al actualizar.";refresh.disabled=false;refresh.textContent="Reintentar"}finally{busy=false}};try{const{rows}=await getPortfolio();if(typeof window.BORJAI_SET_INVESTMENTS==="function")window.BORJAI_SET_INVESTMENTS(rows);syncSummary(rows);const updatedLabel=section.querySelector("#investment-live-updated");if(updatedLabel)updatedLabel.textContent="Última actualización: "+latestUpdate(rows);const body=rows.length?rows.map(row).join(""):'<tr><td colspan="5">No hay posiciones registradas en tu cartera.</td></tr>',total=rows.reduce((s,p)=>s+Number(p.current_value||0),0);section.querySelector(".investment-live-message").outerHTML='<div class="investment-live-message"><strong>Valor de mercado total: '+euro.format(total)+'</strong></div><div style="overflow-x:auto"><table class="investment-live-table"><thead><tr><th>Activo</th><th>Unidades</th><th>Precio unitario</th><th>Valor actual</th><th>Resultado</th></tr></thead><tbody>'+body+'</tbody></table></div><p class="panel-note">Las cotizaciones pueden tener retraso. El coste histórico no se modifica al actualizar.</p>'}catch(e){section.querySelector(".investment-live-message").textContent=e.message||"No se pudo cargar la cartera."}}
+async function render(){const view=document.querySelector("#app-view .view");if(!view||!document.querySelector('[data-view="inversiones"].is-active'))return;style();let section=document.getElementById("investment-live");if(!section){section=document.createElement("section");section.id="investment-live";section.className="investment-live";const table=view.querySelector(".table-shell");if(table)table.before(section);else view.append(section)}section.innerHTML='<div class="investment-live-head"><div><div class="section-kicker">Cartera conectada</div><h2 class="panel-title">Mis activos en bolsa</h2><span class="panel-note">Posiciones guardadas en tu cuenta, con valoración en euros.</span></div><div class="investment-live-actions"><button class="btn btn-small" id="investment-live-refresh">Actualizar cotizaciones</button><span class="investment-live-updated" id="investment-live-updated">Última actualización: consultando…</span></div></div><div class="investment-live-message">Cargando tus posiciones…</div>';const refresh=section.querySelector("#investment-live-refresh");refresh.onclick=async()=>{if(busy)return;busy=true;refresh.disabled=true;refresh.textContent="Actualizando…";try{const data=await getPortfolio();if(!data.token)throw Error("No se encontró una sesión activa.");const response=await fetch("/api/investment-quotes",{method:"POST",headers:{Authorization:"Bearer "+data.token}}),result=await response.json();if(!response.ok||!result.ok)throw Error(result.error||"No se pudieron actualizar las cotizaciones.");lastAutoQuoteAt=Date.now();await render()}catch(e){const msg=section.querySelector(".investment-live-message");if(msg)msg.textContent=e.message||"Error al actualizar.";refresh.disabled=false;refresh.textContent="Reintentar"}finally{busy=false}};try{const{rows}=await getPortfolio();if(typeof window.BORJAI_SET_INVESTMENTS==="function")window.BORJAI_SET_INVESTMENTS(rows);syncSummary(rows);const updatedLabel=section.querySelector("#investment-live-updated");if(updatedLabel)updatedLabel.textContent="Última actualización: "+latestUpdate(rows);const body=rows.length?rows.map(row).join(""):'<tr><td colspan="5">No hay posiciones registradas en tu cartera.</td></tr>',total=rows.reduce((s,p)=>s+Number(p.current_value||0),0);section.querySelector(".investment-live-message").outerHTML='<div class="investment-live-message"><strong>Valor de mercado total: '+euro.format(total)+'</strong></div><div style="overflow-x:auto"><table class="investment-live-table"><thead><tr><th>Activo</th><th>Unidades</th><th>Precio unitario</th><th>Valor actual</th><th>Resultado</th></tr></thead><tbody>'+body+'</tbody></table></div><p class="panel-note">Las cotizaciones pueden tener retraso. El coste histórico no se modifica al actualizar.</p>'}catch(e){section.querySelector(".investment-live-message").textContent=e.message||"No se pudo cargar la cartera."}}
 document.addEventListener("click",e=>{if(e.target.closest('[data-view="inversiones"]'))setTimeout(()=>{if(document.querySelector('[data-view="inversiones"].is-active'))render()},120)},true);
 
-window.BORJAI_LOAD_INVESTMENTS = async function(){try{const {rows}=await getPortfolio();if(typeof window.BORJAI_SET_INVESTMENTS==="function")window.BORJAI_SET_INVESTMENTS(rows);return rows;}catch(error){console.error("No se pudo precargar la cartera:",error);return [];}};
+async function refreshQuotesIfDue(force=false){
+  if(autoQuotePromise)return autoQuotePromise;
+  if(!force&&Date.now()-lastAutoQuoteAt<60000)return null;
+  autoQuotePromise=(async()=>{
+    const data=await getPortfolio();
+    if(!data.rows.length)return null;
+    const response=await fetch("/api/investment-quotes",{method:"POST",headers:{Authorization:"Bearer "+data.token}});
+    const result=await response.json();
+    if(!response.ok||!result.ok)throw Error(result.error||"No se pudieron actualizar las cotizaciones.");
+    lastAutoQuoteAt=Date.now();
+    const refreshed=await getPortfolio();
+    if(typeof window.BORJAI_SET_INVESTMENTS==="function")window.BORJAI_SET_INVESTMENTS(refreshed.rows);
+    return result;
+  })().finally(()=>{autoQuotePromise=null;});
+  return autoQuotePromise;
+}
+window.BORJAI_LOAD_INVESTMENTS = async function(){
+  try{
+    await refreshQuotesIfDue(true);
+    const {rows}=await getPortfolio();
+    if(typeof window.BORJAI_SET_INVESTMENTS==="function")window.BORJAI_SET_INVESTMENTS(rows);
+    return rows;
+  }catch(error){
+    console.error("No se pudieron actualizar automáticamente las cotizaciones:",error);
+    const {rows}=await getPortfolio().catch(()=>({rows:[]}));
+    if(typeof window.BORJAI_SET_INVESTMENTS==="function")window.BORJAI_SET_INVESTMENTS(rows);
+    return rows;
+  }
+};
+setInterval(()=>{
+  if(document.visibilityState!=="visible")return;
+  refreshQuotesIfDue(false).catch(error=>console.warn("Actualización periódica de cotizaciones:",error));
+},15000);
+
