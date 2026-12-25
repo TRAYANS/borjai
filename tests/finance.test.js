@@ -34,5 +34,5 @@ test("wealth allocation restores portfolio positions and receivables", () => {
   assert.equal(rows.find(row => row.name === "Criptomonedas").value, 9.26);
   assert.equal(rows.find(row => row.name === "Oro y Metales").value, 23.14);
   assert.equal(rows.find(row => row.name === "Otros Activos").value, 1309);
-  assert.equal(rows.reduce((sum, row) => sum + row.value, 0), 31288.47);
+  assert.ok(Math.abs(rows.reduce((sum, row) => sum + row.value, 0) - 31288.47) < 0.001);
 });
