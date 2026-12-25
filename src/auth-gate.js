@@ -83,7 +83,7 @@ async function start() {
     if (authType === "recovery") { screen("recover", "Has verificado tu identidad. Elige una nueva contraseña."); return; }
     localStorage.setItem(AUTHENTICATED_KEY, "1"); localStorage.setItem(ACCESS_KEY, "ok");
     await loadApplication();
-    await import("./investment-live.js?v=2.0.15");
+    await import("./investment-live.js?v=2.0.16");
     if (typeof window.BORJAI_LOAD_INVESTMENTS === "function") await window.BORJAI_LOAD_INVESTMENTS();
     return;
   }
