@@ -96,6 +96,7 @@ test("stateCounts permite verificar una migracion", function() {
     accounts: 2,
     transactions: 4,
     assets: 1,
+    investments: 0,
     liabilities: 1,
     goals: 1,
     imports: 0,
