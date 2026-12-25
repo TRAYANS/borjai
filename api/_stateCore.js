@@ -77,7 +77,7 @@ function createRestClient(baseUrl, apiKey, bearerToken) {
   };
 }
 
-export function emptyState() { return { version: 1, profile: { name: "Borja", risk: "Moderado", emergency: 3, contribution: 300, liveCoach: false }, accounts: [], assets: [], debts: [], transactions: [], goals: [], imports: [], snapshots: [] }; }
+export function emptyState() { return { version: 1, profile: { name: "Borja", risk: "Moderado", emergency: 3, contribution: 300, liveCoach: false }, accounts: [], assets: [], investments: [], debts: [], transactions: [], goals: [], imports: [], snapshots: [] }; }
 export function getBearer(req) { const value = req.headers.authorization || ""; return value.startsWith("Bearer ") ? value.slice(7) : ""; }
 export async function readBody(req) {
   if (req.body && typeof req.body === "object") return req.body;
@@ -168,7 +168,7 @@ export async function migrateState(context, localState) {
   const validation = validateLegacyState(normalized);
   if (!validation.ok) return { ok: false, errors: validation.errors };
   const current = fromDatabaseRows(await loadRows(context), emptyState);
-  const merged = { ...current, profile: { ...current.profile, ...normalized.profile }, accounts: mergeById(current.accounts, normalized.accounts), assets: mergeById(current.assets, normalized.assets), debts: mergeById(current.debts, normalized.debts), transactions: mergeById(current.transactions, normalized.transactions), goals: mergeById(current.goals, normalized.goals), imports: mergeById(current.imports, normalized.imports), snapshots: mergeById(current.snapshots, normalized.snapshots) };
+  const merged = { ...current, profile: { ...current.profile, ...normalized.profile }, accounts: mergeById(current.accounts, normalized.accounts), assets: mergeById(current.assets, normalized.assets), investments: mergeById(current.investments, normalized.investments), debts: mergeById(current.debts, normalized.debts), transactions: mergeById(current.transactions, normalized.transactions), goals: mergeById(current.goals, normalized.goals), imports: mergeById(current.imports, normalized.imports), snapshots: mergeById(current.snapshots, normalized.snapshots) };
   const saved = await replaceState(context, merged);
   const loaded = fromDatabaseRows(await loadRows(context), emptyState);
   return { ok: true, before: stateCounts(normalized), after: stateCounts(loaded), state: saved };
