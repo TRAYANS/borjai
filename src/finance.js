@@ -68,10 +68,15 @@ export function allocations(state) {
   };
   const totals = { "Inversiones": broker, "Criptomonedas": 0, "Oro y Metales": 0, "Otros Activos": 0 };
   assets.forEach(function(asset) {
-    const group = normalize(asset.group || asset.metadata?.group || "");
-    const category = group.includes("cripto") ? "Criptomonedas"
-      : group.includes("oro") || group.includes("metal") ? "Oro y Metales"
-      : group.includes("inversion") ? "Inversiones"
+    const group = normalize(asset.group || "");
+    const metadataGroup = normalize(asset.metadata?.group || "");
+    const legacyId = normalize(asset.legacy_id || asset.legacyId || "");
+    const name = normalize(asset.name || "");
+    // Personal autopréstamos are internal savings-replenishment notes, not assets.
+    if (group === "autocreditos" || metadataGroup === "autocreditos" || legacyId.startsWith("autocredito-") || name.startsWith("autoprestamo")) return;
+    const category = group.includes("cripto") || metadataGroup.includes("cripto") ? "Criptomonedas"
+      : group.includes("oro") || group.includes("metal") || metadataGroup.includes("oro") || metadataGroup.includes("metal") ? "Oro y Metales"
+      : group.includes("inversion") || metadataGroup.includes("inversion") ? "Inversiones"
       : "Otros Activos";
     totals[category] += Math.max(0, value(asset));
   });
