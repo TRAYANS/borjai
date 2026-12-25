@@ -58,3 +58,26 @@ setInterval(()=>{
   refreshQuotesIfDue(false).catch(error=>console.warn("Actualización periódica de cotizaciones:",error));
 },15000);
 
+
+window.BORJAI_REFRESH_INVESTMENTS=async function(){
+ if(busy)return false;busy=true;
+ try{
+  const data=await getPortfolio();
+  const response=await fetch("/api/investment-quotes",{method:"POST",headers:{Authorization:"Bearer "+data.token}});
+  const result=await response.json();
+  if(!response.ok||!result.ok)throw Error(result.error||"No se pudieron actualizar las cotizaciones.");
+  lastAutoQuoteAt=Date.now();
+  const refreshed=await getPortfolio();
+  if(typeof window.BORJAI_SET_INVESTMENTS==="function")window.BORJAI_SET_INVESTMENTS(refreshed.rows);
+  const label=document.getElementById("investment-last-updated");
+  if(label)label.textContent="Última actualización: "+latestUpdate(refreshed.rows);
+  return true;
+ }finally{busy=false;}
+};
+document.addEventListener("click",async function(event){
+ const button=event.target.closest("#investment-refresh-button");
+ if(!button)return;
+ button.disabled=true;const original=button.textContent;button.textContent="Actualizando…";
+ try{await window.BORJAI_REFRESH_INVESTMENTS();button.textContent="Actualizado";setTimeout(()=>{if(button.isConnected){button.textContent=original;button.disabled=false;}},1200);}
+ catch(error){button.textContent="Reintentar";button.title=error.message;button.disabled=false;}
+});
