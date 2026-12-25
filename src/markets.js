@@ -4,7 +4,7 @@ const MARKET_GROUPS = [
   {id:"us",name:"EE.UU.",items:[["S&P 500","^GSPC"],["Nasdaq 100","^NDX"],["Dow Jones","^DJI"],["Russell 2000","^RUT"]]},
   {id:"eu",name:"Europa",items:[["Euro Stoxx 50","^STOXX50E"],["IBEX 35","^IBEX"],["DAX","^GDAXI"],["CAC 40","^FCHI"],["FTSE 100","^FTSE"]]},
   {id:"asia",name:"Asia",items:[["Nikkei 225","^N225"],["Hang Seng","^HSI"],["Shanghai Composite","000001.SS"],["KOSPI","^KS11"],["Nifty 50","^NSEI"]]},
-  {id:"global",name:"Global",items:[["MSCI World","URTH"],["MSCI ACWI","ACWI"],["Emergentes","EEM"]]},
+  {id:"global",name:"Global",items:[["Vanguard FTSE All-World (VWCE)","VWCE.DE"],["MSCI World","URTH"],["MSCI ACWI","ACWI"],["Emergentes","EEM"]]},
   {id:"latam",name:"LatAm",items:[["Brasil","^BVSP"],["México","^MXX"]]},
   {id:"commodities",name:"Materias primas",items:[["Oro","GC=F"],["Plata","SI=F"],["Petróleo WTI","CL=F"]]},
   {id:"fx",name:"Divisas",items:[["EUR / USD","EURUSD=X"],["GBP / EUR","GBPEUR=X"]]},
@@ -72,7 +72,7 @@ function ideas(state){
   return IDEAS.map((x,i)=>({name:x[0],symbol:x[1],type:x[2],risk:x[3],reason:x[4],score:Math.max(50,Math.min(95,76-i*3+(crypto/total>.15&&i<3?6:0)))})).sort((a,b)=>b.score-a.score).slice(0,4);
 }
 export async function renderMarkets(state){
-  lastState=state||lastState;injectStyles();const root=document.getElementById("app-view");if(!root)return;
+  lastState=state||window.BORJAI_STATE||window.BORJAI_APP_STATE||lastState;injectStyles();const root=document.getElementById("app-view");if(!root)return;
   root.innerHTML=`<section class="view"><div class="markets-toolbar"><div><div class="section-kicker">Mercados internacionales</div><h1>Mercados</h1><p>Bolsas, divisas, materias primas y cripto en un solo lugar.</p></div><div class="market-actions"><span id="markets-status" class="markets-status">Preparado</span><button class="btn btn-small" id="markets-refresh">Actualizar</button></div></div><div class="markets-tabs" id="markets-tabs"></div><input id="markets-search" class="markets-search" placeholder="Buscar mercado o ticker…" autocomplete="off"><section id="portfolio-market" class="portfolio-market"><div class="section-kicker">Mi cartera</div><h2>Mis activos</h2><div id="portfolio-grid" class="markets-grid"></div></section><section style="margin-top:24px"><div class="section-kicker">Mercados</div><h2>Panorama internacional</h2><div id="markets-grid" class="markets-grid"></div></section><section class="panel" style="margin-top:24px;padding:18px"><div class="section-kicker">Agente IA</div><h2 style="margin:5px 0">Oportunidades para analizar</h2><p class="panel-note">Son candidatos de análisis basados en diversificación y riesgo. No son órdenes ni recomendaciones personalizadas de compra.</p><div id="ideas-grid" class="ideas-grid"></div></section><p class="market-disclaimer">Las cotizaciones proceden de fuentes externas y pueden tener retraso. Yahoo Finance no ofrece una API pública oficial; la aplicación usa su endpoint de gráficos y un fallback CORS para que funcione desde GitHub Pages.</p></section>`;
   const tabs=["Todos",...MARKET_GROUPS.map(x=>x.name)];document.getElementById("markets-tabs").innerHTML=tabs.map(r=>`<button class="markets-tab ${r===activeRegion?"active":""}" data-region="${esc(r)}">${esc(r)}</button>`).join("");document.querySelectorAll(".markets-tab").forEach(b=>b.onclick=()=>{activeRegion=b.dataset.region;renderMarkets(lastState)});
   document.getElementById("markets-refresh").onclick=loadQuotes;document.getElementById("markets-search").oninput=loadQuotes;
@@ -88,5 +88,6 @@ async function loadQuotes(){
   await loadSection(assets,pgrid,a=>a.crypto?crypto(a.symbol==="BTC"?"bitcoin":"ethereum"):yahoo(a.symbol));
   status.textContent=`${ok}/${list.length} mercados disponibles · ${new Date().toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"})}`;
 }
-document.addEventListener("click",function(e){const v=e.target.closest('[data-view="mercados"]');if(!v)return;e.preventDefault();e.stopImmediatePropagation();document.querySelectorAll("[data-view]").forEach(n=>n.classList.toggle("is-active",n===v));renderMarkets(window.BORJAI_APP_STATE);},{capture:true});
+document.addEventListener("click",function(e){const v=e.target.closest('[data-view="mercados"]');if(!v)return;e.preventDefault();e.stopImmediatePropagation();document.querySelectorAll("[data-view]").forEach(n=>n.classList.toggle("is-active",n===v));renderMarkets(window.BORJAI_STATE||window.BORJAI_APP_STATE);},{capture:true});
 window.BORJAI_MARKETS_V13={render:renderMarkets,refresh:loadQuotes};
+window.addEventListener("borjai:state",e=>{lastState=e.detail||lastState;});
