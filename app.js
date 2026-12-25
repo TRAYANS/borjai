@@ -204,8 +204,13 @@ function publishState(){
 function chart(){
   const snapshots = Array.isArray(state.snapshots) ? state.snapshots : [];
 
-  if (snapshots.length < 2) {
-    return '<div class="chart-empty">Aún no hay suficientes datos para mostrar la evolución del patrimonio.</div>';
+  if (snapshots.length === 0) {
+    return '<div class="chart-empty">Todavía no hay registros de patrimonio. Borjai guardará una referencia diaria al cargar o actualizar tus datos.</div>';
+  }
+  if (snapshots.length === 1) {
+    const first = snapshots[0];
+    const firstDate = first.date || (first.month ? first.month + "-01" : "");
+    return '<div class="chart-empty"><strong>Primer registro: ' + money(first.value) + '</strong><span>Referencia guardada el ' + (firstDate ? date(firstDate) : "día registrado") + '. A partir de ahora se irá formando la evolución; no mostraremos una tendencia inventada.</span></div>';
   }
 
   const values = snapshots.map(function(s){
@@ -242,7 +247,7 @@ function chart(){
   const labels=[0,Math.floor((p.length-1)/2),p.length-1].map(function(i){
     return '<text x="'+p[i].x+'" y="'+(H-7)+'" text-anchor="middle">'+
       new Intl.DateTimeFormat("es-ES",{month:"short"}).format(
-        new Date(snapshots[i].month+"-01T12:00:00")
+        new Date((snapshots[i].month || String(snapshots[i].date || "").slice(0,7))+"-01T12:00:00")
       ).replace(".","")+
       '</text>';
   }).join("");
@@ -312,7 +317,7 @@ function dashboard(){
   return '<section class="view">'+head("Panel de control","Tu dinero, con contexto","Asi estas en "+labelMonth(nowMonth()),'<button class="btn" data-action="movement"><span data-icon="plus"></span>Registrar movimiento</button><button class="btn btn-primary" data-view="importar"><span data-icon="upload"></span>Anadir informacion</button>')+backendNotice()+
     '<div class="dashboard-grid"><div class="hero-metrics"><section class="wealth-panel"><div class="metric-label">Patrimonio neto</div><div class="wealth-value">'+money(w)+'</div><div class="metric-delta '+(m.savings<0?"is-down":"")+'"><strong>'+signed(m.savings)+" ("+monthlySavingsRate+')</strong><span>ahorro neto este mes</span></div><p class="metric-subline"><b>'+money(m.income)+'</b> de ingresos y <b>'+money(m.expense)+'</b> de gastos. <b>'+money(m.invested)+'</b> aportados a cartera.</p>'+miniChart()+'</section><section class="health-panel">'+ring(h.score)+'<p class="health-caption">'+(h.score>=75?"Base financiera solida":"Hay palancas claras de mejora")+'</p></section></div>'+
     '<div class="dashboard-two"><section class="chart-panel"><div class="panel-head"><div><h2 class="panel-title">Evolucion del patrimonio</h2><span class="panel-note">Ultimos 12 meses</span></div><select class="period-select"><option>12 meses</option></select></div>'+chart()+'</section><section class="recommendation-panel"><div class="recommendation-top"><div class="recommendation-icon"><span data-icon="sparkles"></span></div><div><div class="section-kicker">Que haria hoy</div><h2>'+r.title+'</h2></div></div><p>'+r.text+'</p><div class="recommendation-facts"><div class="fact"><span>Propuesta</span><strong>'+r.main+'</strong></div><div class="fact"><span>Margen liquido</span><strong>'+r.detail+'</strong></div></div><div class="disclaimer">Analisis con los datos financieros disponibles. No incluye cotizaciones ni noticias en tiempo real.</div></section></div>'+
-    '<section class="distribution-panel"><div class="panel-head"><div><h2 class="panel-title">Distribucion del patrimonio</h2><span class="panel-note">Activos menos deudas</span></div><button class="text-button" data-view="patrimonio">Ver patrimonio</button></div><div class="distribution-content"><div class="donut-wrap"><div class="donut" style="'+vars+'"></div><div class="donut-total"><strong>'+money(w)+'</strong><span>Total</span></div></div><div class="allocation-list">'+rows+'</div></div></section>'+
+    '<section class="distribution-panel"><div class="panel-head"><div><h2 class="panel-title">Distribucion del patrimonio</h2><span class="panel-note">Distribución de activos · las deudas se descuentan del patrimonio neto</span></div><button class="text-button" data-view="patrimonio">Ver patrimonio</button></div><div class="distribution-content"><div class="donut-wrap"><div class="donut" style="'+vars+'"></div><div class="donut-total"><strong>'+money(total)+'</strong><span>Activos</span></div></div><div class="allocation-list">'+rows+'</div></div></section>'+
     '<div class="metric-grid">'+metric("Ingresos",money(m.income),"Este mes","upload","positive")+metric("Gastos",money(m.expense),(m.expense-old.expense>=0?"+":"")+percent((m.expense-old.expense)/(old.expense||1))+" frente al mes anterior","receipt",m.expense>old.expense?"negative":"")+metric("Ahorro",money(m.savings),percent(m.rate)+" de tus ingresos","wallet",m.savings>=0?"positive":"negative")+metric("Inversion",money(m.invested),"No se contabiliza como gasto","chart","")+'</div>'+
     '<section class="panel coach-strip"><div class="coach-strip-copy"><div class="section-kicker">Coach Financiero <span class="badge badge-investment">IA local</span></div><h2>Un resumen que te ayuda a decidir</h2><p>'+r.main+". "+r.text+'</p><div class="coach-actions">'+quick+'</div></div>'+coachVisual("coach-art coach-fallback")+'</section>'+
     '<div class="content-grid"><section class="table-shell"><div class="table-toolbar"><div><h2 class="panel-title">Ultimos movimientos</h2><span class="panel-note">Tu fuente de verdad financiera</span></div><button class="btn btn-small" data-view="movimientos">Ver todos</button></div>'+table(state.transactions.slice().sort(function(a,b){return b.date.localeCompare(a.date);}).slice(0,5),false)+'</section><aside class="side-stack">'+insight(m,h)+'</aside></div></div></section>';
