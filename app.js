@@ -408,6 +408,11 @@ function autocredits(){
   (state.accounts.length?'<form id="loan-create-form" class="loan-payment-form"><div class="form-field"><label>Concepto del préstamo</label><input name="name" type="text" maxlength="80" placeholder="Ej. Préstamo para el coche" required></div><div class="form-field"><label>Importe (€)</label><input name="amount" type="number" min=".01" step=".01" placeholder="0,00" required></div><div class="form-field"><label>Fecha en que prestas el dinero</label><input name="date" type="date" value="'+iso(new Date())+'" required></div><div class="form-field"><label>Cuenta desde la que sale</label><select name="accountId">'+accountOptions+'</select></div><button class="btn btn-primary" type="submit">Crear autocrédito</button></form>':'<div class="source-warning"><strong>Necesitas una cuenta</strong>Añade primero una cuenta para poder registrar desde dónde sale el dinero.</div>')+'</section>'+
   (cards||'<section class="panel" style="padding:22px;margin-top:18px"><div class="table-empty">Todavía no tienes autocréditos. Crea el primero en el formulario superior.</div></section>')+'</section>';
 }
+window.BORJAI_SET_INVESTMENTS = function(rows){
+  state.investments = Array.isArray(rows) ? rows : [];
+  publishState();
+  if(currentView !== "inversiones") render();
+};
 function render(){
   publishState();
   const map={inicio:dashboard,autocreditos:autocredits,movimientos:movements,gastos:expenses,patrimonio:patrimonio,inversiones:investments,objetivos:goals,coach:coach,importar:imports,salud:healthView};
