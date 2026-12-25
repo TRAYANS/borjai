@@ -409,9 +409,10 @@ function autocredits(){
   (cards||'<section class="panel" style="padding:22px;margin-top:18px"><div class="table-empty">Todavía no tienes autocréditos. Crea el primero en el formulario superior.</div></section>')+'</section>';
 }
 window.BORJAI_SET_INVESTMENTS = function(rows){
+  // Solo sincroniza el estado financiero; no reconstruye #app-view
+  // mientras el módulo de cartera está insertando su panel.
   state.investments = Array.isArray(rows) ? rows : [];
   publishState();
-  if(currentView !== "inversiones") render();
 };
 function render(){
   publishState();
