@@ -49,7 +49,7 @@ export function balances(data = {}) {
   const liabilities = data.liabilities || data.debts || [];
   const liquid = accounts.filter(account => !isBrokerAccount(account)).reduce((sum, account) => sum + accountBalance(account), 0);
   const brokerBalances = accounts.filter(isBrokerAccount).reduce((sum, account) => sum + accountBalance(account), 0);
-  const registeredAssets = assets.filter(asset => normalizeName(asset.group || asset.category) !== "autocreditos").reduce((sum, asset) => sum + num(asset.current_value ?? asset.value), 0);
+  const registeredAssets = assets.reduce((sum, asset) => sum + num(asset.current_value ?? asset.value), 0);
   const portfolioValue = (data.investments || []).reduce((sum, investment) => sum + num(investment.current_value), 0);
   const investedAssets = registeredAssets + brokerBalances + portfolioValue;
   const debt = liabilities.reduce((sum, liability) => sum + num(liability.outstanding_balance ?? liability.current_balance ?? liability.balance), 0);
