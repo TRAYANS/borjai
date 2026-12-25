@@ -411,9 +411,18 @@ function autocredits(){
 window.BORJAI_SET_INVESTMENTS = function(rows){
   state.investments = Array.isArray(rows) ? rows : [];
   publishState();
-  // Refresca las vistas cuyo resumen depende de la cartera, sin interferir
-  // con el panel externo que se inserta en la pestaña Inversiones.
-  if(currentView === "patrimonio" || currentView === "inicio") render();
+  // Actualiza únicamente las cifras dependientes de la cartera.
+  // No reconstruye #app-view: evita parpadeos y pérdida de scroll/estado.
+  if(currentView === "inicio"){
+    const value = money(wealth());
+    document.querySelectorAll("#app-view .wealth-value, #app-view .donut-total strong").forEach(function(node){
+      if(node.textContent !== value) node.textContent = value;
+    });
+  } else if(currentView === "patrimonio"){
+    const value = money(wealth());
+    const total = document.querySelector("#app-view [data-net-worth-total]");
+    if(total && total.textContent !== value) total.textContent = value;
+  }
 };
 function render(){
   publishState();
