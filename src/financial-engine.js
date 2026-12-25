@@ -145,7 +145,7 @@ export function healthScore(data = {}, month = monthKey()) {
   const emergencyMonths = Math.max(1, num(profile.emergency ?? profile.emergency_months ?? 3));
   const historical = averageCompletedMonthlyExpenses(data.transactions || [], 3, month);
   const expenseBase = historical.hasHistory ? historical.average : totals.expenses;
-  const hasExpenseHistory = historical.hasHistory;
+  const hasExpenseHistory = historical.months >= 3;
   const reserveTarget = expenseBase > 0 ? expenseBase * emergencyMonths : 0;
   const liquidityMonths = expenseBase > 0 ? balance.liquid / expenseBase : 0;
   const debtRatio = balance.netWorth > 0 ? balance.debt / balance.netWorth : (balance.debt > 0 ? 1 : 0);
