@@ -1,7 +1,7 @@
 const YAHOO = "https://query1.finance.yahoo.com/v8/finance/chart/";
 const COINGECKO = "https://api.coingecko.com/api/v3";
 const CACHE = new Map();
-const TTL = 30_000;
+const TTL = 15_000;
 
 function allowedSymbol(symbol) { return /^[A-Za-z0-9_.^=-]{1,30}$/.test(symbol || ""); }
 function fetchUrl(base, params) {
@@ -31,7 +31,7 @@ export default async function handler(req,res) {
       data={price:Number(row.eur),change:Number(row.eur_24h_change),currency:"EUR",source:"coingecko"};
     } else {
       const url=new URL(`${YAHOO}${encodeURIComponent(symbol)}`);
-      url.searchParams.set("range","1d"); url.searchParams.set("interval","5m"); url.searchParams.set("includePrePost","false");
+      url.searchParams.set("range","1d"); url.searchParams.set("interval","1m"); url.searchParams.set("includePrePost","false");
       const response=await fetch(url,{headers:{accept:"application/json"}});
       if(!response.ok) throw new Error(`Yahoo HTTP ${response.status}`);
       const payload=await response.json(), meta=payload?.chart?.result?.[0]?.meta;
@@ -41,7 +41,7 @@ export default async function handler(req,res) {
       data={price,change:Number.isFinite(previous)&&previous?((price-previous)/previous)*100:null,currency:meta.currency||"",source:"yahoo"};
     }
     CACHE.set(cacheKey,{at:Date.now(),data});
-    res.setHeader("Cache-Control","s-maxage=30, stale-while-revalidate=120");
+    res.setHeader("Cache-Control","s-maxage=15, stale-while-revalidate=60");
     return res.status(200).json(data);
   } catch(error) { return res.status(502).json({error:error?.message||"Fuente de mercado no disponible."}); }
 }
