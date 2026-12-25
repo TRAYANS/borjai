@@ -4,6 +4,18 @@ export function account(state, id) {
   return (state.accounts || []).find(function(a) { return a.id === id; }) || (state.accounts || [])[0];
 }
 
+export function isExcludedAsset(asset) {
+  const normalize = function(value) { return String(value || "").normalize("NFD").replace(/\p{Diacritic}/gu, "").trim().toLowerCase(); };
+  const group = normalize(asset?.group || asset?.category);
+  const metadataGroup = normalize(asset?.metadata?.group);
+  const legacyId = normalize(asset?.legacy_id || asset?.legacyId);
+  const id = normalize(asset?.id);
+  const name = normalize(asset?.name);
+  return group === "autocreditos" || metadataGroup === "autocreditos"
+    || legacyId.startsWith("autocredito-") || id.startsWith("autocredito-")
+    || name.startsWith("autoprestamo");
+}
+
 export function group(state, name) {
   return (state.assets || []).filter(function(a) {
     return String(a.group || "").toLowerCase() === String(name || "").toLowerCase();
@@ -53,7 +65,7 @@ export function allocations(state) {
   const broker = sum(accounts.filter(isBroker), balance);
   const cash = sum(accounts.filter(function(a) { return a.kind === "cash" || a.type === "cash"; }), balance);
   const bank = sum(accounts.filter(function(a) { return !isBroker(a) && a.kind !== "cash" && a.type !== "cash"; }), balance);
-  const assets = state.assets || [];
+  const assets = (state.assets || []).filter(function(asset) { return !isExcludedAsset(asset); });
   const normalize = function(value) { return String(value || "").normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase(); };
   const value = function(item) { return Number(item.current_value ?? item.value ?? 0); };
   const investments = state.investments || [];
