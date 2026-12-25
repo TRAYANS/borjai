@@ -62,7 +62,7 @@ function screen(mode = "login", message = "") {
 let client;
 
 async function loadApplication() {
-  await import("../app.js?v=1.8.13");
+  await import("../app.js?v=1.8.14");
   await import("./ai-import.js?v=1.8.3");
   await import("./ai-bridge.js?v=1.8.3");
   await import("./file-import-v14.js?v=1.8.3");
@@ -83,7 +83,7 @@ async function start() {
     if (authType === "recovery") { screen("recover", "Has verificado tu identidad. Elige una nueva contraseña."); return; }
     localStorage.setItem(AUTHENTICATED_KEY, "1"); localStorage.setItem(ACCESS_KEY, "ok");
     await loadApplication();
-    await import("./investment-live.js?v=2.0.16");
+    await import("./investment-live.js?v=2.0.17");
     if (typeof window.BORJAI_LOAD_INVESTMENTS === "function") await window.BORJAI_LOAD_INVESTMENTS();
     return;
   }
