@@ -46,24 +46,50 @@ export function metrics(state, key) {
 }
 
 export function allocations(state) {
-  const accounts = state.accounts || [];
-  const bank = accounts.filter(function(a) { return a.kind === "bank"; }).reduce(function(s, a) { return s + Number(a.current_balance ?? a.balance ?? 0); }, 0);
-  const cash = accounts.filter(function(a) { return a.kind === "cash"; }).reduce(function(s, a) { return s + Number(a.current_balance ?? a.balance ?? 0); }, 0);
-  const broker = accounts.filter(function(a) { return a.kind === "broker"; }).reduce(function(s, a) { return s + Number(a.current_balance ?? a.balance ?? 0); }, 0);
-  const investments = state.investments || [];
-  const portfolioGroups = {
-    "Inversiones": investments.filter(function(item) { return ["etf", "stock", "fund", "bond"].includes(String(item.type || "").toLowerCase()); }).reduce(function(sum, item) { return sum + Number(item.current_value ?? item.value ?? 0); }, 0),
-    "Criptomonedas": investments.filter(function(item) { return ["crypto", "cryptocurrency"].includes(String(item.type || "").toLowerCase()); }).reduce(function(sum, item) { return sum + Number(item.current_value ?? item.value ?? 0); }, 0),
-    "Oro y Metales": investments.filter(function(item) { return ["commodity", "metal", "gold"].includes(String(item.type || "").toLowerCase()); }).reduce(function(sum, item) { return sum + Number(item.current_value ?? item.value ?? 0); }, 0)
+  const accounts = (state.accounts || []).filter(function(a) { return a.isActive !== false && a.is_active !== false; });
+  const sum = function(items, getter) { return (items || []).reduce(function(total, item) { return total + Math.max(0, Number(getter(item) || 0)); }, 0); };
+  const balance = function(a) { return Number(a.current_balance ?? a.balance ?? 0); };
+  const bank = sum(accounts.filter(function(a) { return a.kind === "bank" || a.type === "bank" || a.type === "checking"; }), balance);
+  const cash = sum(accounts.filter(function(a) { return a.kind === "cash" || a.type === "cash"; }), balance);
+  const broker = sum(accounts.filter(function(a) { return a.kind === "broker" || a.type === "broker"; }), balance);
+  const assets = state.assets || [];
+  const assetGroup = function(asset) {
+    return String(asset.group || asset.metadata?.group || "").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase();
   };
+  const value = function(item) { return Number(item.current_value ?? item.value ?? 0); };
+  const investments = state.investments || [];
+  const investmentGroup = function(item) {
+    const group = String(item.metadata?.group || item.group || "").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase();
+    const type = String(item.type || "").toLowerCase();
+    const ticker = String(item.ticker || "").toUpperCase();
+    if (group.includes("cripto") || ["crypto", "cryptocurrency"].includes(type) || ["BTC", "ETH", "SOL"].includes(ticker)) return "Criptomonedas";
+    if (group.includes("oro") || ["commodity", "metal", "gold"].includes(type) || ticker === "XAU") return "Oro y Metales";
+    if (group.includes("inversion") || ["etf", "stock", "fund", "bond"].includes(type) || ["VWCE", "VUSA"].includes(ticker)) return "Inversiones";
+    return "Otros Activos";
+  };
+  const totals = { "Inversiones": broker, "Criptomonedas": 0, "Oro y Metales": 0, "Otros Activos": 0 };
+  assets.forEach(function(asset) {
+    const group = assetGroup(asset);
+    const category = group.includes("cripto") ? "Criptomonedas"
+      : group.includes("oro") || group.includes("metal") ? "Oro y Metales"
+      : group.includes("inversion") ? "Inversiones"
+      : "Otros Activos";
+    totals[category] += Math.max(0, value(asset));
+  });
+  const mirroredIds = new Set(assets.map(function(asset) { return asset.id; }).filter(Boolean));
+  investments.forEach(function(item) {
+    if (item.assetLegacyId && mirroredIds.has(item.assetLegacyId)) return;
+    const category = investmentGroup(item);
+    totals[category] += Math.max(0, value(item));
+  });
   return [
     { name: "Bancos", value: bank, color: "#f32d3a" },
-    { name: "Inversiones", value: broker + group(state, "Inversiones") + portfolioGroups["Inversiones"], color: "#c51c2a" },
-    { name: "Criptomonedas", value: group(state, "Criptomonedas") + portfolioGroups["Criptomonedas"], color: "#812431" },
-    { name: "Oro y Metales", value: group(state, "Oro y Metales") + portfolioGroups["Oro y Metales"], color: "#c76b50" },
+    { name: "Inversiones", value: totals["Inversiones"], color: "#c51c2a" },
+    { name: "Criptomonedas", value: totals["Criptomonedas"], color: "#812431" },
+    { name: "Oro y Metales", value: totals["Oro y Metales"], color: "#c76b50" },
     { name: "Efectivo", value: cash, color: "#636a75" },
-    { name: "Otros Activos", value: group(state, "Otros Activos") + group(state, "Autocréditos"), color: "#989da5" }
-  ].filter(function(a) { return a.value > 0; });
+    { name: "Otros Activos", value: totals["Otros Activos"], color: "#989da5" }
+  ].filter(function(item) { return item.value > 0; });
 }
 
 export function health(state, key, formatters) {
