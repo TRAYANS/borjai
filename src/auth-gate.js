@@ -62,7 +62,7 @@ function screen(mode = "login", message = "") {
 let client;
 
 async function loadApplication() {
-  await import("../app.js?v=1.8.10");
+  await import("../app.js?v=1.8.11");
   await import("./ai-import.js?v=1.8.3");
   await import("./ai-bridge.js?v=1.8.3");
   await import("./file-import-v14.js?v=1.8.3");
