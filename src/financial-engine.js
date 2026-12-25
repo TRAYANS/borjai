@@ -18,6 +18,16 @@ function isActiveAccount(account) {
 function accountBalance(account) {
   return num(account?.current_balance ?? account?.balance ?? 0);
 }
+function isExcludedAsset(asset) {
+  const group = normalizeName(asset?.group || asset?.category);
+  const metadataGroup = normalizeName(asset?.metadata?.group);
+  const legacyId = normalizeName(asset?.legacy_id || asset?.legacyId);
+  const name = normalizeName(asset?.name);
+  const id = normalizeName(asset?.id);
+  return group === "autocreditos" || metadataGroup === "autocreditos"
+    || legacyId.startsWith("autocredito-") || id.startsWith("autocredito-")
+    || name.startsWith("autoprestamo");
+}
 
 function isOpeningBalance(transaction) {
   const type = String(transaction?.type || "").toLowerCase();
