@@ -1,3 +1,5 @@
+import { loadRuntimeConfig, hasSupabaseConfig } from "./config.js";
+import { createSupabaseClient } from "./db/supabaseClient.js";
 const YAHOO = "https://query1.finance.yahoo.com/v8/finance/chart/";
 const COINGECKO = "https://api.coingecko.com/api/v3";
 const MARKET_GROUPS = [
@@ -60,9 +62,15 @@ async function crypto(id){
   return {price:Number(x.eur),change:Number(x.eur_24h_change),currency:"EUR"};
 }
 function allMarkets(){return MARKET_GROUPS.flatMap(g=>g.items.map(([name,symbol])=>({name,symbol,region:g.name,crypto:g.id==="crypto"})))}
-function portfolioAssets(state){
-  const assets=Array.isArray(state?.assets)?state.assets:[];
-  return assets.filter(a=>a.ticker).map(a=>({name:a.name,symbol:a.ticker,region:"Mi cartera",value:Number(a.value||0),crypto:/^(BTC|ETH)$/i.test(a.ticker)}));
+async function portfolioAssets(state){
+  const local=(Array.isArray(state?.assets)?state.assets:[]).filter(a=>a.ticker).map(a=>({name:a.name,symbol:a.ticker,region:"Mi cartera",value:Number(a.value||0),crypto:/^(BTC|ETH)$/i.test(a.ticker)}));
+  try{
+    const config=await loadRuntimeConfig();if(!hasSupabaseConfig(config))return local;
+    const client=await createSupabaseClient(config),auth=await client.auth.getUser();if(auth.error||!auth.data?.user)return local;
+    const r=await client.from("investments").select("*").eq("user_id",auth.data.user.id).order("created_at",{ascending:true});
+    if(r.error)throw r.error;
+    return (r.data||[]).map(p=>({name:p.name,symbol:p.ticker,region:"Mi cartera",value:Number(p.current_value||0),crypto:/^(BTC|ETH)$/i.test(p.ticker),kind:p.type,quantity:Number(p.quantity||0)}));
+  }catch(e){console.warn("No se pudo leer la cartera de inversiones",e);return local;}
 }
 function injectStyles(){if(document.getElementById("markets-v13-style"))return;const s=document.createElement("style");s.id="markets-v13-style";s.textContent=`.markets-toolbar{display:flex;justify-content:space-between;gap:16px;align-items:flex-end;flex-wrap:wrap}.markets-status{color:#9da3ad;font-size:13px}.market-actions{display:flex;gap:8px;align-items:center}.markets-tabs{display:flex;gap:7px;overflow:auto;margin:18px 0}.markets-tab{border:1px solid #292c33;background:#111318;color:#bfc4cc;padding:8px 12px;border-radius:999px;cursor:pointer;white-space:nowrap}.markets-tab.active{background:#f32d3a;color:#fff;border-color:#f32d3a}.markets-grid,.ideas-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.market-card,.idea-card{padding:16px;border:1px solid #292c33;border-radius:16px;background:#111318}.market-card h3,.idea-card h3{margin:5px 0 8px;font-size:15px}.market-symbol,.market-region{color:#8d939d;font-size:11px}.market-price{font-size:23px;font-weight:750;margin:12px 0 3px}.market-change{font-size:13px;font-weight:650}.market-positive{color:#42c58a}.market-negative{color:#f05b66}.market-flat{color:#9da3ad}.markets-search{width:100%;box-sizing:border-box;padding:12px;border-radius:10px;border:1px solid #383c45;background:#090a0d;color:#fff;margin-bottom:12px}.ideas-grid{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:12px}.idea-card p{color:#9da3ad;font-size:13px;line-height:1.45}.idea-meta{display:flex;justify-content:space-between;color:#8d939d;font-size:12px}.portfolio-market{margin-top:24px}.portfolio-market .market-card{border-color:#3a3f49}.market-error{font-size:12px;color:#9da3ad}.market-disclaimer{color:#8d939d;font-size:12px;margin-top:14px}@media(max-width:1000px){.markets-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:600px){.markets-grid,.ideas-grid{grid-template-columns:1fr}}`;document.head.appendChild(s)}
 function card(a,x){return `<article class="market-card"><span class="market-symbol">${esc(a.symbol)}</span><span class="market-region"> · ${esc(a.region)}</span><h3>${esc(a.name)}</h3><div class="market-price">${x?fmt(x.price):"—"}</div><div class="market-change ${x?cls(x.change):"market-flat"}">${x?pct(x.change):"Cargando…"}</div></article>`}
@@ -84,8 +92,8 @@ async function loadQuotes(){
   const q=String(search?.value||"").toLowerCase();let list=allMarkets().filter(a=>(activeRegion==="Todos"||a.region===activeRegion)&&(!q||a.name.toLowerCase().includes(q)||a.symbol.toLowerCase().includes(q)));
   if(!list.length)grid.innerHTML='<div class="panel-note">No hay mercados con ese filtro.</div>';
   const loader=a=>a.crypto?crypto(a.symbol):yahoo(a.symbol);const ok=await loadSection(list,grid,loader);
-  const assets=portfolioAssets(lastState).filter(a=>!q||a.name.toLowerCase().includes(q)||a.symbol.toLowerCase().includes(q));
-  await loadSection(assets,pgrid,a=>a.crypto?crypto(a.symbol==="BTC"?"bitcoin":"ethereum"):yahoo(a.symbol));
+  const assets=(await portfolioAssets(lastState)).filter(a=>!q||a.name.toLowerCase().includes(q)||a.symbol.toLowerCase().includes(q));
+  await loadSection(assets,pgrid,a=>a.crypto?crypto(a.symbol==="BTC"?"bitcoin":"ethereum"):yahoo(a.symbol==="XAU"?"GC=F":a.symbol));
   status.textContent=`${ok}/${list.length} mercados disponibles · ${new Date().toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"})}`;
 }
 document.addEventListener("click",function(e){const v=e.target.closest('[data-view="mercados"]');if(!v)return;e.preventDefault();e.stopImmediatePropagation();document.querySelectorAll("[data-view]").forEach(n=>n.classList.toggle("is-active",n===v));renderMarkets(window.BORJAI_STATE||window.BORJAI_APP_STATE);},{capture:true});
