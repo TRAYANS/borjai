@@ -663,3 +663,11 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .loan-payment-form input,.loan-payment-form select { min-width:0; min-height:39px; padding:0 10px; border:1px solid var(--line); border-radius:8px; background:var(--bg-raised); color:var(--text); }
 @media(max-width:850px){.loan-payment-form{grid-template-columns:1fr 1fr}.loan-payment-form button{grid-column:1/-1}}
 @media(max-width:520px){.loan-payment-form{grid-template-columns:1fr}}
+
+/* Identidad visual de cuentas */
+.account-mark .bank-wordmark { display:block; line-height:1; white-space:nowrap; }
+.account-mark:has(.bank-openbank) { width:42px; min-width:42px; background:#fff; }
+.bank-openbank { color:#e60028; font-size:7px; letter-spacing:-.35px; font-weight:850; }
+.account-mark:has(.bank-bbva) { width:36px; min-width:36px; background:#072f87; }
+.bank-bbva { color:#fff; font-size:9px; font-style:italic; letter-spacing:-.6px; font-weight:900; }
+.account-mark-pig { font-style:normal; font-size:19px; background:#f7d8df; }
