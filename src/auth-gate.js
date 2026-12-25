@@ -76,7 +76,7 @@ async function loadApplication() {
 async function start() {
   parseAuthHash(); const config = await loadRuntimeConfig();
   if (!hasSupabaseConfig(config)) { screen("login", "La autenticación de Supabase no está configurada todavía."); return; }
-  client = await createSupabaseClient(config); const user = (await client.auth.getUser()).data.user;
+  client = await createSupabaseClient(config); window.BORJAI_SUPABASE_CLIENT = client; const user = (await client.auth.getUser()).data.user;
   const authType = (() => { try { return JSON.parse(localStorage.getItem(SESSION_KEY) || "null")?.auth_type || ""; } catch (_) { return ""; } })();
   if (user && !isAllowedEmail(user.email)) { await client.auth.signOut(); screen("login", "Esta cuenta no está autorizada para BORJAI."); return; }
   if (user && isAllowedEmail(user.email) && user.email_confirmed_at) {
