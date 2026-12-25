@@ -27,10 +27,10 @@ export function wealth(state) {
 function isOpeningBalance(t) {
   const type = String(t.type || "").toLowerCase();
   const text = [t.merchant,t.description,t.notes,t.subcategory,t.category,t.category_name]
-    .map(function(v){return String(v||"").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase();})
+    .map(function(v){return String(v||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();})
     .join(" ");
   return ["opening_balance","initial_balance","opening-balance","saldo_inicial"].includes(type)
-    || /\\b(saldo|balance) (inicial|de apertura|de partida)\\b|\\b(apertura|saldo inicial)\\b/.test(text);
+    || ["saldo inicial","balance inicial","saldo de apertura","balance de apertura","saldo de partida"].some(function(label){return text.includes(label);});
 }
 
 export function monthItems(state, key) {
