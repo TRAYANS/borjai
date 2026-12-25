@@ -671,3 +671,9 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .account-mark:has(.bank-bbva) { width:36px; min-width:36px; background:#072f87; }
 .bank-bbva { color:#fff; font-size:9px; font-style:italic; letter-spacing:-.6px; font-weight:900; }
 .account-mark-pig { font-style:normal; font-size:19px; background:#f7d8df; }
+
+/* Logotipos de marca originales */
+.account-mark:has(.bank-logo) { width:54px; min-width:54px; height:36px; padding:3px; background:#fff; overflow:hidden; }
+.account-mark .bank-logo { display:block; width:100%; height:100%; object-fit:contain; }
+.account-mark .bank-logo-openbank { object-fit:cover; object-position:center; }
+.account-mark .bank-logo-bbva { width:100%; height:auto; max-height:100%; }
