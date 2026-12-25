@@ -29,7 +29,7 @@ function cls(v){return v>0?"market-positive":v<0?"market-negative":"market-flat"
 
 // Cotizaciones servidas por Vercel con caché; evitamos proxies CORS encadenados.
 const quoteCache=new Map();
-const QUOTE_TTL=60_000;
+const QUOTE_TTL=15_000;
 async function fetchJson(url){
   const r=await fetch(url,{headers:{accept:"application/json"},cache:"default"});
   if(!r.ok)throw new Error(`HTTP ${r.status}`);
