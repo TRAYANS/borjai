@@ -25,7 +25,7 @@ export function validateLegacyState(state) {
   if(state&&Array.isArray(state.transactions))state.transactions.forEach(function(t,index){if(!t.id)errors.push("Movimiento sin id en posicion "+index+".");if(!t.date)errors.push("Movimiento "+(t.id||index)+" sin fecha.");if(!Number.isFinite(Number(t.amount)))errors.push("Movimiento "+(t.id||index)+" sin importe valido.");});
   return {ok:errors.length===0,errors};
 }
-export function stateCounts(state){return{accounts:(state.accounts||[]).length,transactions:(state.transactions||[]).length,assets:(state.assets||[]).length,liabilities:(state.debts||[]).length,goals:(state.goals||[]).length,imports:(state.imports||[]).length,wealthSnapshots:(state.snapshots||[]).length};}
+export function stateCounts(state){return{accounts:(state.accounts||[]).length,transactions:(state.transactions||[]).length,assets:(state.assets||[]).length,investments:(state.investments||[]).length,liabilities:(state.debts||[]).length,goals:(state.goals||[]).length,imports:(state.imports||[]).length,wealthSnapshots:(state.snapshots||[]).length};}
 export function fingerprintTransaction(t){return[t.date,t.accountId||"",t.type||"",t.category||"",String(Number(t.amount||0)),t.merchant||"",t.description||""].join("|");}
 export function dedupeTransactions(transactions){const seen=new Set();return(transactions||[]).filter(function(t){const key=t.legacyId||t.id||fingerprintTransaction(t);if(seen.has(key))return false;seen.add(key);return true;});}
 function snapshotDate(snapshot){if(snapshot&&snapshot.date)return String(snapshot.date).slice(0,10);if(snapshot&&snapshot.month){const raw=String(snapshot.month);return raw.length===7?raw+"-01":raw.slice(0,10);}return"";}
