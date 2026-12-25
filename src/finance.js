@@ -24,13 +24,22 @@ export function wealth(state) {
   return financialEngine.balances(state).netWorth;
 }
 
+function isOpeningBalance(t) {
+  const type = String(t.type || "").toLowerCase();
+  const text = [t.merchant,t.description,t.notes,t.subcategory,t.category,t.category_name]
+    .map(function(v){return String(v||"").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase();})
+    .join(" ");
+  return ["opening_balance","initial_balance","opening-balance","saldo_inicial"].includes(type)
+    || /\\b(saldo|balance) (inicial|de apertura|de partida)\\b|\\b(apertura|saldo inicial)\\b/.test(text);
+}
+
 export function monthItems(state, key) {
   return (state.transactions || []).filter(function(t) { return t.date && t.date.slice(0, 7) === key; });
 }
 
 export function metrics(state, key) {
   const list = monthItems(state, key);
-  const income = list.filter(function(t) { return t.type === "income" || t.type === "dividend"; }).reduce(function(sum, t) { return sum + Number(t.amount || 0); }, 0);
+  const income = list.filter(function(t) { return (t.type === "income" || t.type === "dividend") && !isOpeningBalance(t); }).reduce(function(sum, t) { return sum + Number(t.amount || 0); }, 0);
   const expense = list.filter(function(t) { return t.type === "expense" || t.type === "fee"; }).reduce(function(sum, t) { return sum + Math.abs(Number(t.amount || 0)); }, 0);
   const invested = list.filter(function(t) { return t.type === "investment_buy" || t.type === "investment"; }).reduce(function(sum, t) { return sum + Math.abs(Number(t.amount || 0)); }, 0);
   return { income, expense, invested, savings: income - expense, rate: income ? (income - expense) / income : 0 };
