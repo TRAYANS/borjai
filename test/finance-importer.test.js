@@ -18,7 +18,9 @@ function baseState(overrides) {
     transactions: [
       { id: "i1", date: "2026-08-01", amount: 2000, type: "income", category: "Ingresos", accountId: "bank" },
       { id: "e1", date: "2026-08-03", amount: -1200, type: "expense", category: "Vivienda", accountId: "bank" },
-      { id: "b1", date: "2026-07-03", amount: -300, type: "expense", category: "Ocio", accountId: "bank" }
+      { id: "b1", date: "2026-07-03", amount: -300, type: "expense", category: "Ocio", accountId: "bank" },
+      { id: "b2", date: "2026-06-03", amount: -300, type: "expense", category: "Ocio", accountId: "bank" },
+      { id: "b3", date: "2026-05-03", amount: -300, type: "expense", category: "Ocio", accountId: "bank" }
     ],
     goals: [],
     imports: [],

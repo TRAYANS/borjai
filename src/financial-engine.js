@@ -18,6 +18,16 @@ function isActiveAccount(account) {
 function accountBalance(account) {
   return num(account?.current_balance ?? account?.balance ?? 0);
 }
+function isExcludedAsset(asset) {
+  const group = normalizeName(asset?.group || asset?.category);
+  const metadataGroup = normalizeName(asset?.metadata?.group);
+  const legacyId = normalizeName(asset?.legacy_id || asset?.legacyId);
+  const name = normalizeName(asset?.name);
+  const id = normalizeName(asset?.id);
+  return group === "autocreditos" || metadataGroup === "autocreditos"
+    || legacyId.startsWith("autocredito-") || id.startsWith("autocredito-")
+    || name.startsWith("autoprestamo");
+}
 
 function isOpeningBalance(transaction) {
   const type = String(transaction?.type || "").toLowerCase();
@@ -49,7 +59,7 @@ export function balances(data = {}) {
   const liabilities = data.liabilities || data.debts || [];
   const liquid = accounts.filter(account => !isBrokerAccount(account)).reduce((sum, account) => sum + accountBalance(account), 0);
   const brokerBalances = accounts.filter(isBrokerAccount).reduce((sum, account) => sum + accountBalance(account), 0);
-  const registeredAssets = assets.filter(asset => normalizeName(asset.group || asset.category) !== "autocreditos").reduce((sum, asset) => sum + num(asset.current_value ?? asset.value), 0);
+  const registeredAssets = assets.filter(asset => !isExcludedAsset(asset)).reduce((sum, asset) => sum + num(asset.current_value ?? asset.value), 0);
   const portfolioValue = (data.investments || []).reduce((sum, investment) => sum + num(investment.current_value), 0);
   const investedAssets = registeredAssets + brokerBalances + portfolioValue;
   const debt = liabilities.reduce((sum, liability) => sum + num(liability.outstanding_balance ?? liability.current_balance ?? liability.balance), 0);
@@ -145,12 +155,12 @@ export function healthScore(data = {}, month = monthKey()) {
   const emergencyMonths = Math.max(1, num(profile.emergency ?? profile.emergency_months ?? 3));
   const historical = averageCompletedMonthlyExpenses(data.transactions || [], 3, month);
   const expenseBase = historical.hasHistory ? historical.average : totals.expenses;
-  const hasExpenseHistory = historical.hasHistory;
+  const hasExpenseHistory = historical.months >= 3;
   const reserveTarget = expenseBase > 0 ? expenseBase * emergencyMonths : 0;
   const liquidityMonths = expenseBase > 0 ? balance.liquid / expenseBase : 0;
   const debtRatio = balance.netWorth > 0 ? balance.debt / balance.netWorth : (balance.debt > 0 ? 1 : 0);
   const spendingRatio = totals.income > 0 ? totals.expenses / totals.income : (totals.expenses > 0 ? 1 : 0);
-  const assets = data.assets || [];
+  const assets = (data.assets || []).filter(asset => !isExcludedAsset(asset));
   const assetGroup = asset => normalizeName(asset.group || asset.category || asset.type);
   const assetValue = asset => num(asset.current_value ?? asset.value);
   const groupValue = names => assets.filter(asset => names.some(name => assetGroup(asset).includes(name))).reduce((sum, asset) => sum + assetValue(asset), 0);
@@ -158,7 +168,7 @@ export function healthScore(data = {}, month = monthKey()) {
   const investedRatio = balance.netWorth > 0 ? invested / balance.netWorth : 0;
   const allocationValues = [];
   for (const account of data.accounts || []) if (isActiveAccount(account)) allocationValues.push(accountBalance(account));
-  for (const asset of assets) if (assetGroup(asset) !== "autocreditos") allocationValues.push(assetValue(asset));
+  for (const asset of assets) allocationValues.push(assetValue(asset));
   for (const investment of data.investments || []) allocationValues.push(num(investment.current_value));
   const maxAllocation = balance.netWorth > 0 ? allocationValues.reduce((maximum, value) => Math.max(maximum, Math.max(0, value) / balance.netWorth), 0) : 0;
   const goals = data.goals || [];
