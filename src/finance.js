@@ -49,27 +49,26 @@ export function allocations(state) {
   const accounts = (state.accounts || []).filter(function(a) { return a.isActive !== false && a.is_active !== false; });
   const sum = function(items, getter) { return (items || []).reduce(function(total, item) { return total + Math.max(0, Number(getter(item) || 0)); }, 0); };
   const balance = function(a) { return Number(a.current_balance ?? a.balance ?? 0); };
-  const broker = sum(accounts.filter(function(a) { return /broker|brokerage|trading|securities|investment|inversion|portfolio/.test(String(a.kind || a.type || "").toLowerCase()); }), balance);
+  const isBroker = function(a) { return /broker|brokerage|trading|securities|investment|inversion|portfolio/.test(String(a.kind || a.type || "").normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase()); };
+  const broker = sum(accounts.filter(isBroker), balance);
   const cash = sum(accounts.filter(function(a) { return a.kind === "cash" || a.type === "cash"; }), balance);
-  const bank = sum(accounts.filter(function(a) { const type=String(a.kind || a.type || "").toLowerCase(); return !(/broker|brokerage|trading|securities|investment|inversion|portfolio/.test(type)) && type !== "cash"; }), balance);
+  const bank = sum(accounts.filter(function(a) { return !isBroker(a) && a.kind !== "cash" && a.type !== "cash"; }), balance);
   const assets = state.assets || [];
-  const assetGroup = function(asset) {
-    return String(asset.group || asset.metadata?.group || "").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase();
-  };
+  const normalize = function(value) { return String(value || "").normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase(); };
   const value = function(item) { return Number(item.current_value ?? item.value ?? 0); };
   const investments = state.investments || [];
   const investmentGroup = function(item) {
-    const group = String(item.metadata?.group || item.group || "").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase();
-    const type = String(item.type || "").toLowerCase();
+    const group = normalize(item.metadata?.group || item.group || "");
+    const type = normalize(item.type || "");
     const ticker = String(item.ticker || "").toUpperCase();
     if (group.includes("cripto") || ["crypto", "cryptocurrency"].includes(type) || ["BTC", "ETH", "SOL"].includes(ticker)) return "Criptomonedas";
-    if (group.includes("oro") || ["commodity", "metal", "gold"].includes(type) || ticker === "XAU") return "Oro y Metales";
+    if (group.includes("oro") || group.includes("metal") || ["commodity", "metal", "gold"].includes(type) || ticker === "XAU") return "Oro y Metales";
     if (group.includes("inversion") || ["etf", "stock", "fund", "bond"].includes(type) || ["VWCE", "VUSA"].includes(ticker)) return "Inversiones";
     return "Otros Activos";
   };
   const totals = { "Inversiones": broker, "Criptomonedas": 0, "Oro y Metales": 0, "Otros Activos": 0 };
   assets.forEach(function(asset) {
-    const group = assetGroup(asset);
+    const group = normalize(asset.group || asset.metadata?.group || "");
     const category = group.includes("cripto") ? "Criptomonedas"
       : group.includes("oro") || group.includes("metal") ? "Oro y Metales"
       : group.includes("inversion") ? "Inversiones"
@@ -79,9 +78,16 @@ export function allocations(state) {
   const mirroredIds = new Set(assets.map(function(asset) { return asset.id; }).filter(Boolean));
   investments.forEach(function(item) {
     if (item.assetLegacyId && mirroredIds.has(item.assetLegacyId)) return;
-    const category = investmentGroup(item);
-    totals[category] += Math.max(0, value(item));
+    totals[investmentGroup(item)] += Math.max(0, value(item));
   });
+
+  // Reconcile any positive gap against the same net-worth source used by the dashboard.
+  // This keeps legacy/unclassified database rows visible instead of silently omitting them.
+  const categorized = bank + cash + Object.values(totals).reduce(function(total, amount) { return total + amount; }, 0);
+  const netWorth = Number(financialEngine.balances(state).netWorth || 0);
+  const unallocated = Math.max(0, netWorth - categorized);
+  totals["Otros Activos"] += unallocated;
+
   return [
     { name: "Bancos", value: bank, color: "#f32d3a" },
     { name: "Inversiones", value: totals["Inversiones"], color: "#c51c2a" },
