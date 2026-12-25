@@ -15,3 +15,13 @@ test("balances calculates net worth",()=>{const result=e.balances({accounts:[{cu
 test("health is zero only when there is no economic data",()=>assert.equal(e.healthScore({transactions:[],accounts:[],assets:[],liabilities:[]}).score,0));
 test("affordability keeps negative remaining cash possible",()=>assert.equal(e.affordability({accounts:[{current_balance:100}],transactions:[]},150).after,-50));
 test("duplicates returns a pair, not just a count",()=>assert.equal(e.duplicates([{date:"2026-09-01",type:"expense",amount:-10,merchant:"X"},{date:"2026-09-01",type:"expense",amount:-10,merchant:"X"}]).length,1));
+
+test("reserve history is reliable only after three completed months",()=>{
+  const data={transactions:[
+    {date:"2026-07-02",type:"expense",amount:-100},
+    {date:"2026-08-02",type:"expense",amount:-120},
+    {date:"2026-09-02",type:"expense",amount:-110}
+  ],accounts:[{kind:"bank",current_balance:5000}],assets:[],liabilities:[]};
+  assert.equal(e.healthScore(data,"2026-10").hasExpenseHistory,true);
+  assert.equal(e.healthScore({...data,transactions:data.transactions.slice(0,2)},"2026-10").hasExpenseHistory,false);
+});
