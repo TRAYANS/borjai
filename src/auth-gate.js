@@ -62,7 +62,7 @@ function screen(mode = "login", message = "") {
 let client;
 
 async function loadApplication() {
-  await import("../app.js?v=1.8.7");
+  await import("../app.js?v=1.8.8");
   await import("./ai-import.js?v=1.8.3");
   await import("./ai-bridge.js?v=1.8.3");
   await import("./file-import-v14.js?v=1.8.3");
@@ -83,6 +83,8 @@ async function start() {
     if (authType === "recovery") { screen("recover", "Has verificado tu identidad. Elige una nueva contraseña."); return; }
     localStorage.setItem(AUTHENTICATED_KEY, "1"); localStorage.setItem(ACCESS_KEY, "ok");
     await loadApplication();
+    await import("./investment-live.js?v=2.0.13");
+    if (typeof window.BORJAI_LOAD_INVESTMENTS === "function") await window.BORJAI_LOAD_INVESTMENTS();
     return;
   }
   screen("login", user ? "Tu cuenta aún no está confirmada. Revisa el correo de activación y vuelve a iniciar sesión." : "");
