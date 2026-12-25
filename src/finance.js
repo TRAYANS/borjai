@@ -52,9 +52,9 @@ export function allocations(state) {
   const broker = accounts.filter(function(a) { return a.kind === "broker"; }).reduce(function(s, a) { return s + Number(a.current_balance ?? a.balance ?? 0); }, 0);
   const investments = state.investments || [];
   const portfolioGroups = {
-    "Inversiones": investments.filter(function(item) { return ["etf", "stock", "fund", "bond"].includes(String(item.type || "").toLowerCase()); }).reduce(function(sum, item) { return sum + Number(item.current_value || 0); }, 0),
-    "Criptomonedas": investments.filter(function(item) { return ["crypto", "cryptocurrency"].includes(String(item.type || "").toLowerCase()); }).reduce(function(sum, item) { return sum + Number(item.current_value || 0); }, 0),
-    "Oro y Metales": investments.filter(function(item) { return ["commodity", "metal", "gold"].includes(String(item.type || "").toLowerCase()); }).reduce(function(sum, item) { return sum + Number(item.current_value || 0); }, 0)
+    "Inversiones": investments.filter(function(item) { return ["etf", "stock", "fund", "bond"].includes(String(item.type || "").toLowerCase()); }).reduce(function(sum, item) { return sum + Number(item.current_value ?? item.value ?? 0); }, 0),
+    "Criptomonedas": investments.filter(function(item) { return ["crypto", "cryptocurrency"].includes(String(item.type || "").toLowerCase()); }).reduce(function(sum, item) { return sum + Number(item.current_value ?? item.value ?? 0); }, 0),
+    "Oro y Metales": investments.filter(function(item) { return ["commodity", "metal", "gold"].includes(String(item.type || "").toLowerCase()); }).reduce(function(sum, item) { return sum + Number(item.current_value ?? item.value ?? 0); }, 0)
   };
   return [
     { name: "Bancos", value: bank, color: "#f32d3a" },
@@ -62,7 +62,7 @@ export function allocations(state) {
     { name: "Criptomonedas", value: group(state, "Criptomonedas") + portfolioGroups["Criptomonedas"], color: "#812431" },
     { name: "Oro y Metales", value: group(state, "Oro y Metales") + portfolioGroups["Oro y Metales"], color: "#c76b50" },
     { name: "Efectivo", value: cash, color: "#636a75" },
-    { name: "Otros Activos", value: group(state, "Otros Activos"), color: "#989da5" }
+    { name: "Otros Activos", value: group(state, "Otros Activos") + group(state, "Autocréditos"), color: "#989da5" }
   ].filter(function(a) { return a.value > 0; });
 }
 
