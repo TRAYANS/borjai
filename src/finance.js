@@ -49,9 +49,9 @@ export function allocations(state) {
   const accounts = (state.accounts || []).filter(function(a) { return a.isActive !== false && a.is_active !== false; });
   const sum = function(items, getter) { return (items || []).reduce(function(total, item) { return total + Math.max(0, Number(getter(item) || 0)); }, 0); };
   const balance = function(a) { return Number(a.current_balance ?? a.balance ?? 0); };
-  const bank = sum(accounts.filter(function(a) { return a.kind === "bank" || a.type === "bank" || a.type === "checking"; }), balance);
+  const broker = sum(accounts.filter(function(a) { return /broker|brokerage|trading|securities|investment|inversion|portfolio/.test(String(a.kind || a.type || "").toLowerCase()); }), balance);
   const cash = sum(accounts.filter(function(a) { return a.kind === "cash" || a.type === "cash"; }), balance);
-  const broker = sum(accounts.filter(function(a) { return a.kind === "broker" || a.type === "broker"; }), balance);
+  const bank = sum(accounts.filter(function(a) { const type=String(a.kind || a.type || "").toLowerCase(); return !(/broker|brokerage|trading|securities|investment|inversion|portfolio/.test(type)) && type !== "cash"; }), balance);
   const assets = state.assets || [];
   const assetGroup = function(asset) {
     return String(asset.group || asset.metadata?.group || "").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase();
