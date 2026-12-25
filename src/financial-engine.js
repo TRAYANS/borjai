@@ -19,10 +19,19 @@ function accountBalance(account) {
   return num(account?.current_balance ?? account?.balance ?? 0);
 }
 
+function isOpeningBalance(transaction) {
+  const type = String(transaction?.type || "").toLowerCase();
+  const text = [transaction?.merchant,transaction?.description,transaction?.notes,transaction?.subcategory,transaction?.category,transaction?.category_name]
+    .map(value => String(value || "").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase())
+    .join(" ");
+  return ["opening_balance","initial_balance","opening-balance","saldo_inicial"].includes(type)
+    || /\\b(saldo|balance) (inicial|de apertura|de partida)\\b|\\b(apertura|saldo inicial)\\b/.test(text);
+}
+
 export function classifyTransactions(transactions = []) {
   return {
     expenses: transactions.filter(transaction => ["expense", "fee"].includes(transaction.type)),
-    income: transactions.filter(transaction => ["income", "dividend"].includes(transaction.type)),
+    income: transactions.filter(transaction => ["income", "dividend"].includes(transaction.type) && !isOpeningBalance(transaction)),
     transfers: transactions.filter(transaction => ["transfer", "internal_transfer"].includes(transaction.type))
   };
 }
