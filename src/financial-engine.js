@@ -145,11 +145,12 @@ export function healthScore(data = {}, month = monthKey()) {
   const assetGroup = asset => normalizeName(asset.group || asset.category || asset.type);
   const assetValue = asset => num(asset.current_value ?? asset.value);
   const groupValue = names => assets.filter(asset => names.some(name => assetGroup(asset).includes(name))).reduce((sum, asset) => sum + assetValue(asset), 0);
-  const invested = groupValue(["inversion"]) + groupValue(["cripto", "crypto"]) + groupValue(["oro", "metal"]) + balance.brokerBalances;
+  const invested = groupValue(["inversion"]) + groupValue(["cripto", "crypto"]) + groupValue(["oro", "metal"]) + balance.brokerBalances + balance.portfolioValue;
   const investedRatio = balance.netWorth > 0 ? invested / balance.netWorth : 0;
   const allocationValues = [];
   for (const account of data.accounts || []) if (isActiveAccount(account)) allocationValues.push(accountBalance(account));
   for (const asset of assets) if (assetGroup(asset) !== "autocreditos") allocationValues.push(assetValue(asset));
+  for (const investment of data.investments || []) allocationValues.push(num(investment.current_value));
   const maxAllocation = balance.netWorth > 0 ? allocationValues.reduce((maximum, value) => Math.max(maximum, Math.max(0, value) / balance.netWorth), 0) : 0;
   const goals = data.goals || [];
   const validGoals = goals.filter(goal => num(goal.target_amount ?? goal.target) > 0);
