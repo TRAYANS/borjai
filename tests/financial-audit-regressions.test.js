@@ -16,6 +16,7 @@ test("inactive accounts are excluded from balances", () => {
 
 test("liquidity reserve uses completed-month average, not only current-month spend", () => {
   const transactions = [
+    { date: "2026-09-10", type: "expense", amount: -1250 },
     { date: "2026-10-10", type: "expense", amount: -1000 },
     { date: "2026-11-10", type: "expense", amount: -1500 },
     { date: "2026-12-10", type: "expense", amount: -300 }
