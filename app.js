@@ -407,7 +407,7 @@ function imports(){
 }
 
 function autocredits(){
-  const loans=state.assets.filter(a=>!finance.isExcludedAsset(a));
+  const loans=state.assets.filter(a=>finance.isExcludedAsset(a));
   const accountOptions=state.accounts.map(a=>'<option value="'+safe(a.id)+'">'+safe(a.name)+'</option>').join("");
   const totalOriginal=loans.reduce((sum,a)=>sum+Number(a.cost||a.value||0),0);
   const totalOutstanding=loans.reduce((sum,a)=>sum+Number(a.value||0),0);
