@@ -70,6 +70,10 @@ async function deleteStaleRows(client, table, desiredRows, userId) {
   if (result.error) throw result.error;
 
   const desired = new Set((desiredRows || []).map((row) => desiredKey(table, row)));
+  // Investment mirror rows are hidden by the read mapper, but are retained in storage
+  // until the user explicitly authorizes a database cleanup. Never delete financial rows implicitly.
+  if (table === "investments") return;
+
   const staleIds = (result.data || [])
     .filter((row) => !desired.has(existingKey(table, row)))
     .map((row) => row.id)
