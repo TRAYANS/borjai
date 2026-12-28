@@ -9,7 +9,10 @@ test("database investments are restored and preserved when state is saved again"
     investments: [
       { id: "inv-1", legacy_id: null, ticker: "VWCE", name: "Vanguard ETF", type: "etf", quantity: 6, current_value: 1030.31, cost_basis: 993.62, metadata: {} },
       { id: "inv-2", legacy_id: null, ticker: "BTC", name: "Bitcoin", type: "crypto", quantity: 0.0002, current_value: 9.26, cost_basis: 25.02, metadata: {} },
-      { id: "inv-3", legacy_id: null, ticker: "XAU", name: "Oro", type: "commodity", quantity: 0.0068, current_value: 23.14, cost_basis: 32.57, metadata: {} }
+      { id: "inv-3", legacy_id: null, ticker: "XAU", name: "Oro", type: "commodity", quantity: 0.0068, current_value: 23.14, cost_basis: 32.57, metadata: {} },
+      { id: "mirror-1", legacy_id: "inv-1", ticker: "VWCE", name: "Vanguard ETF", type: "etf", quantity: 6, current_value: 1030.31, cost_basis: 993.62, metadata: {} },
+      { id: "mirror-2", legacy_id: "inv-2", ticker: "BTC", name: "Bitcoin", type: "crypto", quantity: 0.0002, current_value: 9.26, cost_basis: 25.02, metadata: {} },
+      { id: "mirror-3", legacy_id: "inv-3", ticker: "XAU", name: "Oro", type: "commodity", quantity: 0.0068, current_value: 23.14, cost_basis: 32.57, metadata: {} }
     ],
     wealth_snapshots: []
   }, () => ({ profile: {} }));
